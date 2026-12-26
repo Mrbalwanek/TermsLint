@@ -1,0 +1,13 @@
+{
+  "name": "termslint",
+  "version": "0.1.0",
+  "description": "Rule-based job offer and terms checker for students in Poland (Cosmo Hacks 2026).",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
