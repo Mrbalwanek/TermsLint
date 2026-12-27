@@ -31,7 +31,10 @@
     },
     "dzieloExcludedFromHourlyMin": {
       "appliesTo": ["dzielo"],
-      "note": "Statutory hourly minimum wage for service contracts does not apply to umowa o dzielo."
+      "note": "PIP describes umowa o dzielo as having no guaranteed minimum remuneration; this engine does not apply its zlecenie hourly-minimum check to dzielo. This is a review note, not legal verification.",
+      "legalRef": "PIP, Formy zatrudnienia oraz podstawowe prawa i obowiązki — umowa o dzieło",
+      "officialSourceUrl": "https://www.pip.gov.pl/dla-pracownikow/niezbednik-pracownika/formy-zatrudnienia-oraz-podstawowe-prawa-i-obowiazki",
+      "effectiveFrom": null
     }
   },
   "zus": {
