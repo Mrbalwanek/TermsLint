@@ -211,7 +211,7 @@ function detectFte(text) {
     {
       value: 1.0,
       regex: /(?<!nie\s)(?<!nie)(?<!not\s)(?<!non[- ])(?:pe[łl]ny\s*etat|full[- ]time)/i,
-      negateBefore: new RegExp(`${LEFT_BOUNDARY}(?:nie\\s+jest\\s+(?:na\\s+)?|not\\s+(?:a\\s+)?|no\\s+)$`, 'i'),
+      negateBefore: new RegExp(`${LEFT_BOUNDARY}(?:nie\\s+jest\\s+(?:(?:to|na)\\s+)?|not\\s+(?:a\\s+)?|no\\s+)$`, 'i'),
     },
   ];
   for (const item of patterns) {
