@@ -1,18 +1,18 @@
-# TermsLint - MVP specification
+# TermsLint — MVP spec (draft)
 
 ## Why I'm building this
-I'm 17 and in high school in Poland. I'm looking for my first part-time job and scholarships to earn my own money and help pay for my education. Job posts often leave out the contract type, list old hourly rates, or say "18+" / "university students only" at the very bottom.
+I'm 17 and in high school in Poland. I'm looking for my first part-time job and scholarships to help pay for my education. A lot of job posts leave out the contract type, show old hourly rates, or hide "18+" / "university students only" at the bottom.
 
-TermsLint provides decision support for everyday use - not legal, tax, or financial advice. It checks offer text against explicit rules so I can see what to double-check before signing.
+TermsLint is meant to help me check offers before I sign anything. It gives decision support, not legal, tax, or financial advice.
 
 ## Alternatives I checked before starting
 - OLX / Facebook groups: good for finding offers, but they don't flag missing contract details, outdated rates, or hidden age/student limits.
 - PIP / ZUS / podatki.gov.pl: official sources, just slow to check for every listing.
 - AI chatbots: can hallucinate legal rules or change answers depending on the prompt.
 
-## MVP scope (Check Offer)
-1. User pastes offer text (Polish or English).
-2. User provides context (no silent guessing; leave optional fields `null` if unknown):
+## What the MVP does
+1. The user pastes offer text in Polish or English.
+2. The user enters some context. Optional fields stay `null` when the answer is unknown:
    - `workDate` (required, `YYYY-MM-DD`) - determines which minimum wage regulation applies.
    - `payoutDate` (optional, `YYYY-MM-DD`) - used for PIT Zero age-on-payout check.
    - **Age / birthday (privacy-friendly choice):**
@@ -23,18 +23,28 @@ TermsLint provides decision support for everyday use - not legal, tax, or financ
    - PIT-specific optional fields (when `null`, PIT status returns `unknown` rather than assuming eligibility):
      - `annualQualifyingIncomeWithinLimit`: `boolean | null` (<= 85,528 PLN/year combined across qualifying incomes)
      - `singleContractUpTo200PLN`: `boolean | null` (single contract <= 200 PLN gross with a non-employee -> flat 12% tax, art. 30 ust. 1 pkt 5a)
+     - `isNonEmployeeContractor`: `boolean | null` (required for the small-contract flat-tax branch; distinguish a contractor from your own employer)
      - `isNonResidentFlatTax`: `boolean | null` (non-resident lump-sum case)
-3. Parser extracts `contractType` (`uop` employment contract, `zlecenie` mandate/service contract, `dzielo` specific-task contract, `b2b` business-to-business, or `unknown`), `payType` (`hourly` | `monthly` | `unknown`), `grossMinPay` / `grossMaxPay` (lower bound checked), `grossNetExplicit` (`gross` | `net` | `unknown`), `weeklyHours`, `uopFte` (`1.0` | `0.75` | `0.5` | `0.25`), and notable text phrases.
-4. **Manual override** for every parsed field: `contractType`, `payType`, `grossMinPay`, `grossMaxPay`, `grossNetExplicit`, `weeklyHours`, `uopFte`, `commissionOnly`, `selfScheduled`.
-5. Honest statuses:
-   - `no_flags_found` (does NOT mean "safe" or "legally verified")
-   - `needs_review` (missing info, incomplete extraction, ambiguous gross/net, or issue to verify)
-   - `red_flags` (clear mismatch with a statutory minimum threshold for a confirmed contract type and work date)
-   - Incomplete extraction (`contractType === 'unknown'`, missing pay, or missing `workDate`) can **never** return `no_flags_found`.
-6. Two distinct flag types:
-   - **Missing-field flags** (`MISSING_CONTRACT_TYPE`, `MISSING_PAY`, `AMBIGUOUS_GROSS_NET`): `quote: null`.
-   - **Text-matched flags** (age/student limits, night work, unpaid trial, substance-over-title cues): exact non-empty `quote` found in `rawText`.
-   - `officialSourceUrl` and `effectiveFrom` are set for statutory rules and `null` for heuristic notes.
+3. The parser finds:
+   - `contractType`: `uop` (employment), `zlecenie` (mandate/service), `dzielo` (specific task), `b2b`, or `unknown`;
+   - `payType`: `hourly`, `monthly`, or `unknown`;
+   - `payMin` / `payMax`: the lower and upper pay bounds;
+   - `grossNetExplicit`: `gross`, `net`, or `unknown`;
+   - `weeklyHours`, `uopFte` (`1.0`, `0.75`, `0.5`, or `0.25`), and notable text phrases.
+
+   The pay amount is not treated as gross until `grossNetExplicit` is known. The older names `grossMinPay` / `grossMaxPay` are accepted only as deprecated override aliases.
+4. Every parsed field can be overridden manually: `contractType`, `payType`, `payMin`, `payMax`, `grossNetExplicit`, `weeklyHours`, `uopFte`, `commissionOnly`, `selfScheduled`.
+   An explicit `null` clears the parsed value. Enum fields become `unknown`; numeric and boolean fields stay `null`.
+5. Status meanings:
+   - `no_flags_found`: `flags` and `missingFields` are empty, and neither ZUS nor PIT is `unknown`. This does **not** mean "safe" or "legally verified".
+   - `needs_review`: information is missing or ambiguous, a contract/pay combination is unsupported, an info flag is present, or ZUS/PIT needs more context.
+   - `red_flags`: a configured statutory minimum check found a clear mismatch for the confirmed contract type and work date.
+   - Incomplete extraction (`contractType === 'unknown'`, missing pay, or missing `workDate`) cannot return `no_flags_found`. Info flags stay in `flags` and produce `needs_review`.
+6. Flag and source rules:
+   - Missing-field flags (`MISSING_CONTRACT_TYPE`, `MISSING_PAY`, `AMBIGUOUS_GROSS_NET`) use `quote: null`.
+   - Text-matched flags (age/student limits, night work, unpaid trial, substance-over-title cues) use the exact non-empty `quote` from `rawText`.
+   - Derived flags (minimum wage, unsupported combinations, and informational notes) use the exact pay quote only when pay fields were not overridden; otherwise `quote: null`.
+   - `officialSourceUrl` and `effectiveFrom` come from configured rules. They are `null` for heuristic notes or missing metadata. An informational source is not legal verification.
 7. Separate ZUS & PIT evaluation (both take `contractType` into account; no overconfident `gross ≈ net` claim):
    - `zus`: `{ status: 'exempt_if_conditions_met' | 'typically_applies' | 'not_applicable_standalone' | 'unknown', reasons[], sourceLaw }`
      - On `uop`: `typically_applies`.
@@ -49,7 +59,7 @@ TermsLint provides decision support for everyday use - not legal, tax, or financ
    - Summary note (not a guaranteed calculation): reminds user that other deductions (e.g. PPK, voluntary sickness insurance, tax costs) can affect final take-home pay.
 
 ## Data model & validation
-- **Input:** `{ rawText, sourceMode: 'pasted' | 'synthetic' | 'live', sourceUrl: string | null, fetchedAt: string | null, context: { workDate, payoutDate?, dateOfBirth?, ageYearsOnWorkDate?, under26ForZus?, under26ForPit?, educationStatus, isOwnEmployerOrBeneficiary, annualQualifyingIncomeWithinLimit, singleContractUpTo200PLN, isNonResidentFlatTax }, overrides: { contractType?, payType?, grossMinPay?, grossMaxPay?, grossNetExplicit?, weeklyHours?, uopFte?, commissionOnly?, selfScheduled? } }`
+- **Input:** `{ rawText, sourceMode: 'pasted' | 'synthetic' | 'live', sourceUrl: string | null, fetchedAt: string | null, context: { workDate, payoutDate?, dateOfBirth?, ageYearsOnWorkDate?, under26ForZus?, under26ForPit?, educationStatus, isOwnEmployerOrBeneficiary, annualQualifyingIncomeWithinLimit, singleContractUpTo200PLN, isNonEmployeeContractor, isNonResidentFlatTax }, overrides: { contractType?, payType?, payMin?, payMax?, grossNetExplicit?, weeklyHours?, uopFte?, commissionOnly?, selfScheduled? } }`
   - For `sourceMode: 'live'`, `sourceUrl` and `fetchedAt` are populated by the backend.
 - **Output:** `{ status, missingFields[], flags[], parsed, effectiveOffer, statusBadges[], deductionSummary: { zus, pit, notes[] } }`
 
@@ -61,12 +71,15 @@ TermsLint provides decision support for everyday use - not legal, tax, or financ
 - Polish scholarship linter + clearly labeled local PLN simulation.
 - Separate US College Comparison via GradBuddy API (after checking exact docs at `uat.gradbuddy.io/developers`).
 
-## Legal references to store in `rules/pl.json`
+## Draft legal references for `rules/pl.json`
+These are working references, not a legal verification. Check current official texts before relying on them.
+
 - 2026 minimum wage (`4,806 PLN/mo` uop full-time; `31.40 PLN/h` covered zlecenie/services): `Dz.U. 2025 poz. 1242` (`https://dziennikustaw.gov.pl/DU/2025/1242`)
 - 2027 minimum wage (`4,950 PLN/mo` uop full-time; `32.30 PLN/h` covered zlecenie/services): `Dz.U. 2026 poz. 1213` (`https://www.dziennikustaw.gov.pl/DU/2026/1213`)
 - Minimum wage Act (`art. 8d ust. 1 pkt 1 & ust. 3` commission-only + self-scheduled exception): `Dz.U. 2024 poz. 1773` (`https://api.sejm.gov.pl/eli/acts/DU/2024/1773/text.html`)
-- ZUS (`art. 6 ust. 4`, `art. 8 ust. 2a` own employer/beneficiary, `art. 112 KC` 26th-birthday boundary): `zus.pl` (sources verified per rule entry)
-- PIT Zero (`art. 21 ust. 1 pkt 148`, 85,528 PLN/yr limit, `art. 12 § 4 OP` includes 26th birthday) & small-contract flat 12% (`art. 30 ust. 1 pkt 5a` & `ust. 10`): `podatki.gov.pl` (sources verified per rule entry)
+- Informational `dzielo` scope note: PIP, *Formy zatrudnienia oraz podstawowe prawa i obowiązki* (`https://www.pip.gov.pl/dla-pracownikow/niezbednik-pracownika/formy-zatrudnienia-oraz-podstawowe-prawa-i-obowiazki`); this is a review source, not a legal verdict.
+- ZUS (`art. 6 ust. 4`, `art. 8 ust. 2a` own employer/beneficiary, `art. 112 KC` 26th-birthday boundary): `zus.pl` URLs are stored in `rules/pl.json`; verify the current official text before relying on a rule.
+- PIT Zero (`art. 21 ust. 1 pkt 148`, 85,528 PLN/yr limit, `art. 12 § 4 OP` includes 26th birthday) & small-contract flat 12% (`art. 30 ust. 1 pkt 5a` & `ust. 10`): `podatki.gov.pl` URLs are stored in `rules/pl.json`; verify the current official text before relying on a rule.
 - Minor labor night-work ban (`art. 203 KP`) & substance-over-title (`art. 22 § 1, § 1¹ & § 1² KP`): `Dz.U. 2026 poz. 1245` - flagged as `needs_review` with exact quote.
 
 ## Rules & limits
@@ -87,5 +100,7 @@ TermsLint provides decision support for everyday use - not legal, tax, or financ
   - Date vs manual flag conflict returns validation error.
   - ZUS & PIT matrix including `null` inputs returning `unknown`, `singleContractUpTo200PLN: true` returning `flat_12_small_contract`, `annualQualifyingIncomeWithinLimit: false` returning `taxable_standard`, `isOwnEmployerOrBeneficiary: true` disabling ZUS exemption while keeping PIT Zero eligibility check separate, and `b2b` returning `excluded_b2b`.
   - Missing-field flags have `quote: null`; text-matched flags have exact `quote` present in `rawText`.
+  - Override validation rejects unknown/invalid fields; explicit `null` clears parsed values; deprecated `grossMinPay`/`grossMaxPay` names map to `payMin`/`payMax`.
+  - Unknown ZUS or PIT prevents `no_flags_found`; info flags produce `needs_review`; unsupported contract/pay combinations produce review flags.
 - **UI tests (separate: `tests/ui-tokens.test.js`):**
   - CSS files only use colors declared in `public/tokens.css`.
