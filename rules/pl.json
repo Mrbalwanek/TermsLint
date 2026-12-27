@@ -1,0 +1,80 @@
+{
+  "jurisdiction": "PL",
+  "currency": "PLN",
+  "lastChecked": "2026-12-27",
+  "minimumWage": [
+    {
+      "id": "min-wage-2026",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": "2026-12-31",
+      "uopMonthlyFullTimeGross": 4806.0,
+      "hourlyGross": 31.4,
+      "legalRef": "Dz.U. 2025 poz. 1242",
+      "officialSourceUrl": "https://api.sejm.gov.pl/eli/acts/DU/2025/1242/text.pdf"
+    },
+    {
+      "id": "min-wage-2027",
+      "effectiveFrom": "2027-01-01",
+      "effectiveTo": "2027-12-31",
+      "uopMonthlyFullTimeGross": 4950.0,
+      "hourlyGross": 32.3,
+      "legalRef": "Dz.U. 2026 poz. 1213",
+      "officialSourceUrl": "https://api.sejm.gov.pl/eli/acts/DU/2026/1213/text.pdf"
+    }
+  ],
+  "exceptions": {
+    "commissionOnly": {
+      "id": "MIN_WAGE_COMMISSION_EXCEPTION",
+      "requiresBoth": ["commissionOnly", "selfScheduled"],
+      "legalRef": "art. 8d ust. 1 pkt 1 & ust. 3, Dz.U. 2024 poz. 1773",
+      "officialSourceUrl": "https://api.sejm.gov.pl/eli/acts/DU/2024/1773/text.html"
+    },
+    "dzieloExcludedFromHourlyMin": {
+      "appliesTo": ["dzielo"],
+      "note": "Statutory hourly minimum wage for service contracts does not apply to umowa o dzielo."
+    }
+  },
+  "zus": {
+    "studentExemptionContractTypes": ["zlecenie"],
+    "eligibleEducationStatuses": ["high_school", "university_student"],
+    "excludedEducationStatuses": ["phd_or_postgrad", "gap_between_degrees", "not_a_student"],
+    "ageBoundary": "strict_before_26th_birthday",
+    "legalRef": "art. 6 ust. 4 & art. 8 ust. 2a, Dz.U. 2026 poz. 1474 (age per art. 112 KC)",
+    "officialSourceUrl": "https://api.sejm.gov.pl/eli/acts/DU/2026/1474",
+    "guideUrl": "https://www.zus.pl/documents/10182/167567/Poradnik_umowy_cywilnoprawne/"
+  },
+  "pit": {
+    "youngRelief": {
+      "annualLimitPLN": 85528,
+      "ageBoundary": "on_or_before_26th_birthday_payout_date",
+      "qualifyingContractTypes": ["uop", "zlecenie"],
+      "excludedContractTypes": ["b2b", "dzielo"],
+      "legalRef": "art. 21 ust. 1 pkt 148, Dz.U. 2026 poz. 592",
+      "officialSourceUrl": "https://podatki.gov.pl/ulgi-i-odliczenia/ulga-dla-mlodych-pit"
+    },
+    "smallContractFlatTax": {
+      "maxGrossPLN": 200,
+      "flatRatePercent": 12,
+      "requiresNonEmployee": true,
+      "legalRef": "art. 30 ust. 1 pkt 5a & ust. 10, Dz.U. 2026 poz. 592",
+      "officialSourceUrl": "https://eli.gov.pl/eli/DU/2026/592/"
+    },
+    "civilContractGuideUrl": "https://podatki.gov.pl/podatki-osobiste/pit/informacje-podstawowe/co-jest-opodatkowane/dochody-z-umowy-zlecenia-lub-o-dzielo"
+  },
+  "laborChecks": {
+    "nightWorkMinor": {
+      "ruleId": "MINOR_NIGHT_WORK_REVIEW",
+      "maxAgeExclusive": 18,
+      "defaultSeverity": "review",
+      "legalRef": "art. 203 KP, t.j. Dz.U. 2026 poz. 1245",
+      "officialSourceUrl": "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+    },
+    "substanceOverTitle": {
+      "ruleId": "SUBSTANCE_OVER_TITLE_REVIEW",
+      "appliesTo": ["zlecenie", "dzielo"],
+      "defaultSeverity": "review",
+      "legalRef": "art. 22 § 1, § 1(1) & § 1(2) KP, t.j. Dz.U. 2026 poz. 1245",
+      "officialSourceUrl": "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+    }
+  }
+}
