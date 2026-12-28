@@ -1,3 +1,18 @@
+import {
+  getLang,
+  t,
+  translateReportLabel,
+  translateReportText,
+} from './languages.js';
+
+const tr = (key) => t(getLang(), key);
+const format = (key, values) => Object.entries(values).reduce(
+  (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+  tr(key),
+);
+const localized = (value) => translateReportLabel(value, getLang());
+const localizedText = (value) => translateReportText(value, getLang());
+
 function initInteractions() {
   const isPrototype =
     document.body.dataset.interactions === 'true' ||
@@ -16,16 +31,17 @@ function initInteractions() {
   };
 
   const stages = [
-    { id: 'review', label: 'Do sprawdzenia' },
-    { id: 'discuss', label: 'Do omówienia' },
-    { id: 'done', label: 'Zamknięte' },
+    { id: 'review', labelKey: 'stageReview' },
+    { id: 'discuss', labelKey: 'stageDiscuss' },
+    { id: 'done', labelKey: 'stageDone' },
   ];
   const filters = [
-    { id: 'all', label: 'Wszystkie' },
-    { id: 'red_flag', label: 'Błędy' },
-    { id: 'review', label: 'Do weryfikacji' },
-    { id: 'info', label: 'Info' },
+    { id: 'all', labelKey: 'filterAll' },
+    { id: 'red_flag', labelKey: 'filterRedFlag' },
+    { id: 'review', labelKey: 'filterReview' },
+    { id: 'info', labelKey: 'filterInfo' },
   ];
+  const stageLabel = (stage) => tr(stage.labelKey);
 
   let currentResult = null;
   let activeFilter = 'all';
@@ -34,18 +50,16 @@ function initInteractions() {
   const toolbar = make('div', 'interaction-toolbar');
   const toolbarTop = make('div', 'interaction-toolbar-top');
   const titleBlock = make('div', 'interaction-title-block');
-  titleBlock.append(
-    make('span', 'interaction-eyebrow', 'Raport na żywo / drag & drop'),
-    make('strong', 'interaction-title', 'Tablica decyzji'),
-  );
+  const eyebrow = make('span', 'interaction-eyebrow', tr('boardEyebrow'));
+  const title = make('strong', 'interaction-title', tr('boardTitle'));
+  titleBlock.append(eyebrow, title);
   const filterRow = make('div', 'interaction-filters');
   const filterButtons = new Map();
-  const filterStatus = make('p', 'interaction-status');
+  const filterStatus = make('p', 'interaction-status', tr('filterStatusEmpty'));
   filterStatus.setAttribute('aria-live', 'polite');
-  filterStatus.textContent = 'Wykonaj sprawdzenie, aby zapełnić tablicę.';
 
   for (const filter of filters) {
-    const button = make('button', 'interaction-filter', filter.label);
+    const button = make('button', 'interaction-filter', tr(filter.labelKey));
     button.type = 'button';
     button.dataset.filter = filter.id;
     button.setAttribute('aria-pressed', String(filter.id === activeFilter));
@@ -62,8 +76,8 @@ function initInteractions() {
   const lens = make('section', 'quote-lens');
   lens.hidden = true;
   const lensHeader = make('div', 'quote-lens-header');
-  const lensTitle = make('strong', 'quote-lens-title', 'Cytat w kontekście');
-  const lensClose = make('button', 'quote-lens-close', 'Zamknij');
+  const lensTitle = make('strong', 'quote-lens-title', tr('quoteContext'));
+  const lensClose = make('button', 'quote-lens-close', tr('close'));
   lensClose.type = 'button';
   lensClose.addEventListener('click', hideLens);
   lensHeader.append(lensTitle, lensClose);
@@ -74,27 +88,25 @@ function initInteractions() {
   const board = make('section', 'decision-board');
   const boardHeader = make('div', 'board-header');
   const boardTitleBlock = make('div', 'board-title-block');
-  boardTitleBlock.append(
-    make('h3', 'board-title', 'Etapy decyzji'),
-    make('p', 'board-help', 'Przeciągnij kartę między kolumnami albo użyj przycisku „Zmień etap”.'),
-  );
-  const resetButton = make('button', 'board-reset', 'Reset tablicy');
+  const boardTitle = make('h3', 'board-title', tr('boardStagesTitle'));
+  const boardHelp = make('p', 'board-help', tr('boardHelp'));
+  boardTitleBlock.append(boardTitle, boardHelp);
+  const resetButton = make('button', 'board-reset', tr('resetBoard'));
   resetButton.type = 'button';
   boardHeader.append(boardTitleBlock, resetButton);
-  const boardStatus = make('p', 'board-status');
+  const boardStatus = make('p', 'board-status', tr('boardEmptyStatus'));
   boardStatus.setAttribute('aria-live', 'polite');
-  boardStatus.textContent = 'Tablica jest pusta.';
   const boardGrid = make('div', 'board-grid');
   const lanes = new Map();
 
   for (const stage of stages) {
     const lane = make('section', 'board-lane');
     lane.dataset.stage = stage.id;
-    lane.setAttribute('aria-label', stage.label);
+    lane.setAttribute('aria-label', stageLabel(stage));
     const laneHeader = make('div', 'board-lane-header');
-    laneHeader.append(make('h4', 'board-lane-title', stage.label));
+    const laneTitle = make('h4', 'board-lane-title', stageLabel(stage));
     const laneCount = make('span', 'board-lane-count', '0');
-    laneHeader.appendChild(laneCount);
+    laneHeader.append(laneTitle, laneCount);
     const laneCards = make('div', 'board-lane-cards');
     lane.append(laneHeader, laneCards);
     lane.addEventListener('dragover', (event) => {
@@ -114,7 +126,7 @@ function initInteractions() {
       );
       if (card) moveCard(card, lanes.get(lane.dataset.stage));
     });
-    lanes.set(stage.id, { lane, laneCards, laneCount, stage });
+    lanes.set(stage.id, { lane, laneCards, laneCount, laneTitle, stage });
     boardGrid.appendChild(lane);
   }
 
@@ -126,12 +138,7 @@ function initInteractions() {
     else clearBoard();
   });
 
-  function setFilter(filterId) {
-    activeFilter = filterId;
-    for (const [id, button] of filterButtons) {
-      button.setAttribute('aria-pressed', String(id === filterId));
-    }
-
+  function updateFilterStatus() {
     let visible = 0;
     let total = 0;
     for (const item of resultsEl.querySelectorAll('.flag-item')) {
@@ -139,13 +146,28 @@ function initInteractions() {
       const severity = ['red_flag', 'review', 'info'].find((candidate) =>
         item.classList.contains(`flag-item--${candidate}`),
       );
-      const show = filterId === 'all' || filterId === severity;
-      item.classList.toggle('is-filtered-out', !show);
+      const show = activeFilter === 'all' || activeFilter === severity;
       if (show) visible += 1;
     }
     filterStatus.textContent = currentResult
-      ? `Widoczne ustalenia: ${visible} z ${total}. Skróty 1–4 zmieniają filtr.`
-      : 'Wykonaj sprawdzenie, aby zapełnić tablicę.';
+      ? format('filterStatusCount', { visible, total })
+      : tr('filterStatusEmpty');
+  }
+
+  function setFilter(filterId) {
+    activeFilter = filterId;
+    for (const [id, button] of filterButtons) {
+      button.setAttribute('aria-pressed', String(id === filterId));
+    }
+
+    for (const item of resultsEl.querySelectorAll('.flag-item')) {
+      const severity = ['red_flag', 'review', 'info'].find((candidate) =>
+        item.classList.contains(`flag-item--${candidate}`),
+      );
+      const show = filterId === 'all' || filterId === severity;
+      item.classList.toggle('is-filtered-out', !show);
+    }
+    updateFilterStatus();
   }
 
   function enhanceFlagQuotes() {
@@ -155,7 +177,8 @@ function initInteractions() {
       item.dataset.interactionsReady = 'true';
       const flag = currentResult?.flags?.[index];
       if (!flag?.quote) return;
-      const button = make('button', 'quote-button', 'Pokaż w tekście');
+      const button = make('button', 'quote-button', tr('quoteButton'));
+      button.dataset.langText = 'quoteButton';
       button.type = 'button';
       button.addEventListener('click', () => showQuote(flag.quote, item));
       const actionRow = item.querySelector('.flag-meta') || item;
@@ -174,7 +197,7 @@ function initInteractions() {
     const index = text.indexOf(quote);
     if (index === -1) {
       lensBody.append(
-        make('p', 'quote-lens-missing', 'Ten cytat nie został znaleziony dosłownie w obecnym tekście.'),
+        make('p', 'quote-lens-missing', tr('quoteMissing')),
         make('blockquote', 'quote-lens-quote', `„${quote}”`),
       );
     } else {
@@ -206,7 +229,7 @@ function initInteractions() {
       laneCount.textContent = String(count);
       const empty = laneCards.querySelector('.board-empty');
       if (count === 0 && !empty) {
-        laneCards.appendChild(make('p', 'board-empty', 'Przeciągnij tutaj kartę.'));
+        laneCards.appendChild(make('p', 'board-empty', tr('boardEmptyLane')));
       } else if (count > 0 && empty) {
         empty.remove();
       }
@@ -218,7 +241,7 @@ function initInteractions() {
     card.dataset.stage = laneEntry.stage.id;
     laneEntry.laneCards.appendChild(card);
     updateLaneCounts();
-    boardStatus.textContent = `${card.dataset.ruleId} → ${laneEntry.stage.label}.`;
+    boardStatus.textContent = `${card.dataset.ruleId} → ${stageLabel(laneEntry.stage)}.`;
   }
 
   function cycleCard(card) {
@@ -235,18 +258,21 @@ function initInteractions() {
     card.dataset.ruleId = flag.ruleId;
     card.dataset.severity = flag.severity;
     card.dataset.stage = flag.severity === 'info' ? 'discuss' : 'review';
-    card.setAttribute('aria-label', `${flag.ruleId}. Przeciągnij kartę lub użyj przycisku, aby zmienić etap.`);
+    card.setAttribute(
+      'aria-label',
+      format('cardAria', { ruleId: flag.ruleId }),
+    );
 
     const top = make('div', 'board-card-top');
     top.append(
       make('span', 'board-card-id', flag.ruleId),
-      make('span', 'board-card-severity', flag.severity),
+      make('span', 'board-card-severity', localized(flag.severity)),
     );
     card.appendChild(top);
     if (flag.quote) card.appendChild(make('blockquote', 'board-card-quote', `„${flag.quote}”`));
-    card.appendChild(make('p', 'board-card-reason', flag.reason || 'Bez dodatkowego opisu.'));
+    card.appendChild(make('p', 'board-card-reason', localizedText(flag.reason) || tr('none')));
 
-    const stageButton = make('button', 'board-card-stage', 'Zmień etap');
+    const stageButton = make('button', 'board-card-stage', tr('changeStage'));
     stageButton.type = 'button';
     stageButton.draggable = false;
     stageButton.addEventListener('mousedown', (event) => event.stopPropagation());
@@ -263,9 +289,7 @@ function initInteractions() {
         event.dataTransfer.effectAllowed = 'move';
       }
     });
-    card.addEventListener('dragend', () => {
-      card.classList.remove('is-dragging');
-    });
+    card.addEventListener('dragend', () => card.classList.remove('is-dragging'));
     card.addEventListener('keydown', (event) => {
       if (event.target === card && (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault();
@@ -275,33 +299,75 @@ function initInteractions() {
     return card;
   }
 
-  function renderBoard(result) {
+  function captureStages() {
+    return new Map(
+      Array.from(board.querySelectorAll('.board-card')).map((card) => [
+        card.dataset.cardId,
+        card.dataset.stage,
+      ]),
+    );
+  }
+
+  function renderBoard(result, stageOverrides = new Map()) {
     for (const { laneCards } of lanes.values()) laneCards.replaceChildren();
     const flags = result.flags || [];
     flags.forEach((flag, index) => {
       const card = makeBoardCard(flag, index);
-      const stage = card.dataset.stage;
-      lanes.get(stage).laneCards.appendChild(card);
+      const stage = stageOverrides.get(card.dataset.cardId) || card.dataset.stage;
+      card.dataset.stage = lanes.has(stage) ? stage : card.dataset.stage;
+      lanes.get(card.dataset.stage).laneCards.appendChild(card);
     });
     updateLaneCounts();
     boardStatus.textContent = flags.length
-      ? `${flags.length} kart na tablicy. Możesz je swobodnie przenosić.`
-      : 'Brak flag do przeniesienia.';
+      ? format('boardCardsCount', { count: flags.length })
+      : tr('boardNoFlags');
   }
 
   function clearBoard() {
     for (const { laneCards } of lanes.values()) laneCards.replaceChildren();
     updateLaneCounts();
-    boardStatus.textContent = 'Tablica jest pusta.';
+    boardStatus.textContent = tr('boardEmptyStatus');
+  }
+
+  function refreshStaticText() {
+    eyebrow.textContent = tr('boardEyebrow');
+    title.textContent = tr('boardTitle');
+    lensTitle.textContent = tr('quoteContext');
+    lensClose.textContent = tr('close');
+    boardTitle.textContent = tr('boardStagesTitle');
+    boardHelp.textContent = tr('boardHelp');
+    resetButton.textContent = tr('resetBoard');
+    for (const filter of filters) {
+      filterButtons.get(filter.id).textContent = tr(filter.labelKey);
+    }
+    for (const { lane, laneTitle, stage } of lanes.values()) {
+      laneTitle.textContent = stageLabel(stage);
+      lane.setAttribute('aria-label', stageLabel(stage));
+    }
+    for (const card of board.querySelectorAll('.board-card')) {
+      const stageButton = card.querySelector('.board-card-stage');
+      if (stageButton) stageButton.textContent = tr('changeStage');
+      card.setAttribute('aria-label', format('cardAria', { ruleId: card.dataset.ruleId }));
+      const severity = card.querySelector('.board-card-severity');
+      if (severity) severity.textContent = localized(card.dataset.severity);
+    }
+    updateFilterStatus();
+    if (!currentResult) boardStatus.textContent = tr('boardEmptyStatus');
   }
 
   document.addEventListener('termslint:result', (event) => {
+    const preserveBoard = event.detail?.preserveBoard === true;
+    const stageOverrides = preserveBoard ? captureStages() : new Map();
     currentResult = event.detail?.result || null;
-    if (!currentResult) return;
+    hideLens();
+    if (!currentResult) {
+      clearBoard();
+      return;
+    }
     for (const button of filterButtons.values()) button.disabled = false;
     enhanceFlagQuotes();
-    renderBoard(currentResult);
-    setFilter('all');
+    renderBoard(currentResult, stageOverrides);
+    setFilter(preserveBoard ? activeFilter : 'all');
   });
 
   document.addEventListener('termslint:reset', () => {
@@ -313,7 +379,16 @@ function initInteractions() {
       button.setAttribute('aria-pressed', String(button.dataset.filter === 'all'));
     }
     activeFilter = 'all';
-    filterStatus.textContent = 'Wykonaj sprawdzenie, aby zapełnić tablicę.';
+    filterStatus.textContent = tr('filterStatusEmpty');
+  });
+
+  document.addEventListener('termslint:language', () => {
+    hideLens();
+    refreshStaticText();
+    if (!currentResult) {
+      clearBoard();
+      for (const button of filterButtons.values()) button.disabled = true;
+    }
   });
 
   rawTextEl.addEventListener('input', hideLens);

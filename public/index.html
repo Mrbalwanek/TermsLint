@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="TermsLint — deterministyczna kontrola treści ofert pracy w Polsce. Wsparcie decyzji, nie porada prawna."
+      content="TermsLint — deterministic review of job offers in Poland. Decision support, not legal advice."
+      data-lang-content="metaDescription"
     />
-    <title>TermsLint — Oferta do sprawdzenia</title>
+    <title data-lang-title="pageTitle">TermsLint — Offer to review</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./crossing-plus.css" />
@@ -16,25 +18,26 @@
   <body class="app-clean" data-interactions="true" data-app-mode="clean">
     <header class="masthead">
       <div class="masthead-inner">
-        <a class="brand" href="./index.html" aria-label="TermsLint — strona główna">
+        <a class="brand" href="./index.html" aria-label="TermsLint — home" data-lang-aria="homeLabel">
           <span class="brand-name">TermsLint</span>
         </a>
-        <span class="edition">Kontrola oferty / PL</span>
+        <span class="edition" data-lang-text="edition">Offer review / PL</span>
+        <div id="language-switch" class="interaction-filters" role="group" aria-label="Language" data-lang-aria="languageLabel">
+          <button type="button" class="interaction-filter" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="interaction-filter" data-lang="pl" aria-pressed="false">PL</button>
+        </div>
       </div>
     </header>
 
     <main class="page">
       <section class="intro" aria-labelledby="page-title">
         <div>
-          <p class="kicker">Kontrola oferty / wsparcie decyzji</p>
-          <h1 id="page-title">Oferta do sprawdzenia</h1>
-          <p class="lede">Wklej treść ogłoszenia i uzupełnij kontekst. TermsLint wskaże braki, niejasne zapisy i pytania do doprecyzowania.</p>
+          <p class="kicker" data-lang-text="kicker">Offer review / decision support</p>
+          <h1 id="page-title" data-lang-text="pageHeading">Offer to review</h1>
+          <p class="lede" data-lang-text="introLede">Paste the offer text and enter your context. TermsLint will identify missing, ambiguous, and unclear items.</p>
         </div>
-        <aside class="intro-aside" aria-label="Zasady działania">
-          <p>
-            Reguły są zapisane jawnie. Cytaty pochodzą z Twojego tekstu, a nieznane
-            informacje nie są zgadywane.
-          </p>
+        <aside class="intro-aside" aria-label="How the rules work" data-lang-aria="rulesAria">
+          <p data-lang-text="rulesNote">Rules are explicit. Quotes come from your text, and unknown information is not guessed.</p>
         </aside>
       </section>
 
@@ -42,193 +45,196 @@
         <section class="panel input-panel" aria-labelledby="input-heading">
           <div class="panel-heading">
             <div>
-              <h2 id="input-heading">Dane oferty</h2>
-              <p>Wklej tekst i uzupełnij kontekst.</p>
+              <h2 id="input-heading" data-lang-text="inputTitle">Offer Input</h2>
+              <p data-lang-text="inputSubtitle">Runs locally in browser. Nothing is uploaded.</p>
             </div>
           </div>
 
           <form id="offer-form" novalidate>
             <div class="field">
-              <label class="field-label" for="rawText">Treść ogłoszenia</label>
+              <label class="field-label" for="rawText" data-lang-text="rawTextLabel">Job offer text (Polish or English)</label>
               <textarea
                 id="rawText"
                 class="offer-textarea"
-                placeholder="Np. Umowa zlecenie, 35 zł brutto/h, 10 godzin tygodniowo..."
+                placeholder="Paste the job listing text here..."
+                data-lang-placeholder="rawTextPlaceholder"
               ></textarea>
             </div>
 
             <div class="form-grid">
               <div class="field">
-                <label class="field-label" for="workDate">Planowana data pracy</label>
+                <label class="field-label" for="workDate" data-lang-text="workDateLabel">Planned work date</label>
                 <input id="workDate" class="control control-mono" type="date" value="2027-01-05" required />
               </div>
+
               <div class="field">
-                <label class="field-label" for="ageYears">Wiek na dzień pracy</label>
-                <input id="ageYears" class="control control-mono" type="number" min="13" max="99" placeholder="np. 17" />
-                <p class="field-hint">Albo podaj datę urodzenia niżej.</p>
+                <label class="field-label" for="ageYears" data-lang-text="ageLabel">Age on work date</label>
+                <input id="ageYears" class="control control-mono" type="number" min="13" max="99" placeholder="e.g. 17" />
+                <p class="field-hint" data-lang-text="ageHint">Or enter your date of birth below.</p>
               </div>
+
               <div class="field">
-                <label class="field-label" for="educationStatus">Status edukacji</label>
+                <label class="field-label" for="educationStatus" data-lang-text="educationLabel">Education status</label>
                 <select id="educationStatus" class="control">
-                  <option value="unknown">Nie wybrano</option>
-                  <option value="high_school">Uczeń liceum / technikum</option>
-                  <option value="university_student">Student studiów</option>
-                  <option value="phd_or_postgrad">Doktorat / studia podyplomowe</option>
-                  <option value="gap_between_degrees">Przerwa między etapami nauki</option>
-                  <option value="not_a_student">Nie uczę się</option>
+                  <option value="unknown" data-lang-text="educationUnknown">Not selected</option>
+                  <option value="high_school" data-lang-text="educationHighSchool">High school / technical school student</option>
+                  <option value="university_student" data-lang-text="educationUniversity">University student</option>
+                  <option value="phd_or_postgrad" data-lang-text="educationPhd">PhD / postgraduate studies</option>
+                  <option value="gap_between_degrees" data-lang-text="educationGap">Break between degrees</option>
+                  <option value="not_a_student" data-lang-text="educationNotStudent">Not studying</option>
                 </select>
               </div>
 
               <div class="field">
-                <label class="field-label" for="isOwnEmployer">Własny pracodawca / beneficjent?</label>
+                <label class="field-label" for="isOwnEmployer" data-lang-text="ownEmployerLabel">Own uop employer / beneficiary?</label>
                 <select id="isOwnEmployer" class="control">
-                  <option value="null">Nie podano</option>
-                  <option value="false">Nie — inny podmiot</option>
-                  <option value="true">Tak — ten sam pracodawca</option>
+                  <option value="null" data-lang-text="notProvided">Not provided</option>
+                  <option value="false" data-lang-text="noOtherEntity">No — another entity</option>
+                  <option value="true" data-lang-text="yesSameEmployer">Yes — the same employer</option>
                 </select>
               </div>
             </div>
 
             <details class="disclosure">
-              <summary>Opcjonalnie: data urodzenia i szczegóły PIT Zero</summary>
+              <summary data-lang-text="optionalBirthPit">Optional: date of birth and PIT Zero details</summary>
               <div class="disclosure-body form-grid">
                 <div class="field">
-                  <label class="field-label" for="dateOfBirth">Data urodzenia</label>
+                  <label class="field-label" for="dateOfBirth" data-lang-text="dateOfBirthLabel">Date of birth</label>
                   <input id="dateOfBirth" class="control control-mono" type="date" />
                 </div>
                 <div class="field">
-                  <label class="field-label" for="payoutDate">Planowana data wypłaty</label>
+                  <label class="field-label" for="payoutDate" data-lang-text="payoutDateLabel">Planned payout date</label>
                   <input id="payoutDate" class="control control-mono" type="date" />
                 </div>
                 <div class="field">
-                  <label class="field-label" for="under26ForZus">Poniżej 26 lat na dzień pracy (ZUS)</label>
+                  <label class="field-label" for="under26ForZus" data-lang-text="under26ZusLabel">Under 26 on the work date (ZUS)</label>
                   <select id="under26ForZus" class="control">
-                    <option value="null">Nie podano</option>
-                    <option value="true">Tak</option>
-                    <option value="false">Nie</option>
+                    <option value="null" data-lang-text="notProvided">Not provided</option>
+                    <option value="true" data-lang-text="yes">Yes</option>
+                    <option value="false" data-lang-text="no">No</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="under26ForPit">Poniżej 26 lat na dzień wypłaty (PIT)</label>
+                  <label class="field-label" for="under26ForPit" data-lang-text="under26PitLabel">Under 26 on the payout date (PIT)</label>
                   <select id="under26ForPit" class="control">
-                    <option value="null">Nie podano</option>
-                    <option value="true">Tak</option>
-                    <option value="false">Nie</option>
+                    <option value="null" data-lang-text="notProvided">Not provided</option>
+                    <option value="true" data-lang-text="yes">Yes</option>
+                    <option value="false" data-lang-text="no">No</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="annualLimit">Roczny limit dochodu do 85 528 zł?</label>
+                  <label class="field-label" for="annualLimit" data-lang-text="annualLimitLabel">Annual income within the PLN 85,528 limit?</label>
                   <select id="annualLimit" class="control">
-                    <option value="null">Nie podano</option>
-                    <option value="true">Tak</option>
-                    <option value="false">Nie</option>
+                    <option value="null" data-lang-text="notProvided">Not provided</option>
+                    <option value="true" data-lang-text="yes">Yes</option>
+                    <option value="false" data-lang-text="no">No</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="smallContract">Pojedyncza umowa do 200 zł brutto?</label>
+                  <label class="field-label" for="smallContract" data-lang-text="smallContractLabel">Single contract up to PLN 200 gross?</label>
                   <select id="smallContract" class="control">
-                    <option value="null">Nie podano</option>
-                    <option value="false">Nie</option>
-                    <option value="true">Tak</option>
+                    <option value="null" data-lang-text="notProvided">Not provided</option>
+                    <option value="false" data-lang-text="no">No</option>
+                    <option value="true" data-lang-text="yes">Yes</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="nonEmployee">Wykonawca niebędący pracownikiem?</label>
+                  <label class="field-label" for="nonEmployee" data-lang-text="nonEmployeeLabel">Contractor who is not an employee?</label>
                   <select id="nonEmployee" class="control">
-                    <option value="null">Nie podano</option>
-                    <option value="true">Tak</option>
-                    <option value="false">Nie</option>
+                    <option value="null" data-lang-text="notProvided">Not provided</option>
+                    <option value="true" data-lang-text="yes">Yes</option>
+                    <option value="false" data-lang-text="no">No</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="nonResident">Podatek zryczałtowany dla nierezydenta?</label>
+                  <label class="field-label" for="nonResident" data-lang-text="nonResidentLabel">Flat tax for a non-resident?</label>
                   <select id="nonResident" class="control">
-                    <option value="null">Nie podano</option>
-                    <option value="false">Nie</option>
-                    <option value="true">Tak</option>
+                    <option value="null" data-lang-text="notProvided">Not provided</option>
+                    <option value="false" data-lang-text="no">No</option>
+                    <option value="true" data-lang-text="yes">Yes</option>
                   </select>
                 </div>
               </div>
             </details>
 
             <details class="disclosure">
-              <summary>Ręczne poprawki pól sparsowanych</summary>
+              <summary data-lang-text="manualOverrides">Manual corrections to parsed fields</summary>
               <div class="disclosure-body">
                 <p class="override-note">
-                  Puste pole oznacza wartość z tekstu. Wpisz <strong>null</strong>, aby jawnie wyczyścić pole.
+                  <span data-lang-text="overrideNoteBefore">An empty field means the parsed value. Enter </span><strong>null</strong><span data-lang-text="overrideNoteAfter"> to explicitly clear the field.</span>
                 </p>
                 <div class="form-grid">
                   <div class="field">
-                    <label class="field-label" for="ovContract">Typ umowy</label>
+                    <label class="field-label" for="ovContract" data-lang-text="contractTypeLabel">Contract type</label>
                     <select id="ovContract" class="control">
-                      <option value="">Użyj parsowanego</option>
-                      <option value="null">Wyczyść (null)</option>
-                      <option value="uop">uop — umowa o pracę</option>
-                      <option value="zlecenie">zlecenie</option>
-                      <option value="dzielo">dzielo</option>
-                      <option value="b2b">b2b</option>
-                      <option value="unknown">unknown</option>
+                      <option value="" data-lang-text="useParsed">Use parsed</option>
+                      <option value="null" data-lang-text="clearNull">Clear (null)</option>
+                      <option value="uop" data-lang-text="contractUop">uop — employment contract</option>
+                      <option value="zlecenie" data-lang-text="contractZlecenie">zlecenie</option>
+                      <option value="dzielo" data-lang-text="contractDzielo">dzielo</option>
+                      <option value="b2b" data-lang-text="contractB2b">b2b</option>
+                      <option value="unknown" data-lang-text="contractUnknown">unknown</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovPayType">Jednostka wynagrodzenia</label>
+                    <label class="field-label" for="ovPayType" data-lang-text="payTypeLabel">Pay unit</label>
                     <select id="ovPayType" class="control">
-                      <option value="">Użyj parsowanego</option>
-                      <option value="null">Wyczyść (null)</option>
-                      <option value="hourly">godzinowa</option>
-                      <option value="monthly">miesięczna</option>
-                      <option value="unknown">unknown</option>
+                      <option value="" data-lang-text="useParsed">Use parsed</option>
+                      <option value="null" data-lang-text="clearNull">Clear (null)</option>
+                      <option value="hourly" data-lang-text="payHourly">hourly</option>
+                      <option value="monthly" data-lang-text="payMonthly">monthly</option>
+                      <option value="unknown" data-lang-text="payUnknown">unknown</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovPayMin">Wynagrodzenie min. (PLN)</label>
+                    <label class="field-label" for="ovPayMin" data-lang-text="payMinLabel">Minimum pay (PLN)</label>
                     <input id="ovPayMin" class="control control-mono" type="text" inputmode="decimal" autocomplete="off" />
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovPayMax">Wynagrodzenie max. (PLN)</label>
+                    <label class="field-label" for="ovPayMax" data-lang-text="payMaxLabel">Maximum pay (PLN)</label>
                     <input id="ovPayMax" class="control control-mono" type="text" inputmode="decimal" autocomplete="off" />
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovGrossNet">Brutto / netto</label>
+                    <label class="field-label" for="ovGrossNet" data-lang-text="grossNetLabel">Gross / net</label>
                     <select id="ovGrossNet" class="control">
-                      <option value="">Użyj parsowanego</option>
-                      <option value="null">Wyczyść (null)</option>
-                      <option value="gross">brutto</option>
-                      <option value="net">netto</option>
-                      <option value="unknown">unknown</option>
+                      <option value="" data-lang-text="useParsed">Use parsed</option>
+                      <option value="null" data-lang-text="clearNull">Clear (null)</option>
+                      <option value="gross" data-lang-text="gross">gross</option>
+                      <option value="net" data-lang-text="net">net</option>
+                      <option value="unknown" data-lang-text="grossNetUnknown">unknown</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovWeeklyHours">Godziny tygodniowo</label>
+                    <label class="field-label" for="ovWeeklyHours" data-lang-text="weeklyHoursLabel">Hours per week</label>
                     <input id="ovWeeklyHours" class="control control-mono" type="text" inputmode="decimal" autocomplete="off" />
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovFte">Wymiar etatu (uop)</label>
+                    <label class="field-label" for="ovFte" data-lang-text="fteLabel">FTE (uop)</label>
                     <select id="ovFte" class="control">
-                      <option value="">Użyj parsowanego</option>
-                      <option value="null">Wyczyść (null)</option>
-                      <option value="1">1,0 — pełny etat</option>
-                      <option value="0.75">0,75</option>
-                      <option value="0.5">0,5</option>
-                      <option value="0.25">0,25</option>
+                      <option value="" data-lang-text="useParsed">Use parsed</option>
+                      <option value="null" data-lang-text="clearNull">Clear (null)</option>
+                      <option value="1" data-lang-text="fteFull">1.0 — full-time</option>
+                      <option value="0.75" data-lang-text="fteThreeQuarter">0.75</option>
+                      <option value="0.5" data-lang-text="fteHalf">0.5</option>
+                      <option value="0.25" data-lang-text="fteQuarter">0.25</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovCommission">Tylko prowizja?</label>
+                    <label class="field-label" for="ovCommission" data-lang-text="commissionLabel">Commission only?</label>
                     <select id="ovCommission" class="control">
-                      <option value="">Użyj parsowanego</option>
-                      <option value="null">Wyczyść (null)</option>
-                      <option value="true">Tak</option>
-                      <option value="false">Nie</option>
+                      <option value="" data-lang-text="useParsed">Use parsed</option>
+                      <option value="null" data-lang-text="clearNull">Clear (null)</option>
+                      <option value="true" data-lang-text="yes">Yes</option>
+                      <option value="false" data-lang-text="no">No</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label class="field-label" for="ovSelfScheduled">Samodzielny czas i miejsce?</label>
+                    <label class="field-label" for="ovSelfScheduled" data-lang-text="selfScheduledLabel">Self-scheduled time and place?</label>
                     <select id="ovSelfScheduled" class="control">
-                      <option value="">Użyj parsowanego</option>
-                      <option value="null">Wyczyść (null)</option>
-                      <option value="true">Tak</option>
-                      <option value="false">Nie</option>
+                      <option value="" data-lang-text="useParsed">Use parsed</option>
+                      <option value="null" data-lang-text="clearNull">Clear (null)</option>
+                      <option value="true" data-lang-text="yes">Yes</option>
+                      <option value="false" data-lang-text="no">No</option>
                     </select>
                   </div>
                 </div>
@@ -236,8 +242,8 @@
             </details>
 
             <div class="actions">
-              <button type="button" id="clear-btn" class="btn btn-secondary">Wyczyść</button>
-              <button type="submit" class="btn btn-primary">Sprawdź ofertę</button>
+              <button type="button" id="clear-btn" class="btn btn-secondary" data-lang-text="clear">Clear</button>
+              <button type="submit" class="btn btn-primary" data-lang-text="runCheck">Run check</button>
             </div>
           </form>
         </section>
@@ -245,16 +251,16 @@
         <section class="panel report-panel" aria-labelledby="output-heading">
           <div class="panel-heading">
             <div>
-              <h2 id="output-heading">Raport</h2>
-              <p id="source-mode-label">Oczekuje na dane</p>
+              <h2 id="output-heading" data-lang-text="reportTitle">Lint Report</h2>
+              <p id="source-mode-label" data-lang-text="sourceWaiting">Waiting for data</p>
             </div>
           </div>
 
           <div id="results" aria-live="polite">
             <div class="empty-report">
               <span class="empty-mark" aria-hidden="true">—</span>
-              <h3>Tu pojawi się raport</h3>
-              <p>Wklej ofertę, uzupełnij kontekst i kliknij „Sprawdź ofertę”.</p>
+              <h3 data-lang-text="emptyTitle">The report will appear here</h3>
+              <p data-lang-text="emptyStateClean">Paste an offer, enter your context, and click Run check.</p>
             </div>
           </div>
         </section>
@@ -262,11 +268,11 @@
     </main>
 
     <footer class="footer">
-      <strong>TermsLint wspiera decyzje, ale nie zastępuje weryfikacji prawnej, podatkowej ani finansowej.</strong>
-      <span> Zawsze potwierdź warunki u pracodawcy i w oficjalnych źródłach.</span>
+      <strong data-lang-text="footerStrong">TermsLint supports decisions but does not replace legal, tax, or financial verification.</strong>
+      <span data-lang-text="footerSpan"> Always confirm the terms with the employer and in official sources.</span>
     </footer>
 
     <script type="module" src="./app.js"></script>
     <script type="module" src="./interactions.js"></script>
-  </body>
+  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a71080ff2c28275e',t:'MTc5ODQ2MDI2Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a71080ff2c28275e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>

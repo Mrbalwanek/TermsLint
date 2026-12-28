@@ -1,4 +1,15 @@
 import { evaluateOffer } from '../src/engine.js';
+import {
+  DEFAULT_LANG,
+  TRANSLATIONS,
+  getLang,
+  setLang,
+  t,
+  translateReportLabel,
+  translateReportText,
+} from './languages.js';
+import { generateEmployerMessage } from './messageTemplates.js';
+import { compareOffers, createOfferStorage } from './compareStore.js';
 
 const SAMPLES = {
   rate2026: {
@@ -19,28 +30,51 @@ const SAMPLES = {
   },
 };
 
-const STATUS_DESCRIPTIONS = {
-  no_flags_found:
-    'Nie znaleziono skonfigurowanych flag. To nadal nie jest potwierdzenie bezpieczeństwa ani weryfikacji prawnej.',
-  needs_review:
-    'Brakuje danych, pojawia się niejednoznaczność albo trzeba ręcznie zweryfikować wynik przed podpisaniem.',
-  red_flags:
-    'Wykryto niezgodność z skonfigurowanym progiem dla wybranego typu umowy i daty pracy.',
-};
-
 let rulesData = null;
 let currentSourceMode = 'pasted';
-const isCleanApp = document.body.dataset.appMode === 'clean';
+let currentResult = null;
+let saveEnabled = false;
+let savedOffers = [];
+let comparison = null;
+let comparisonError = '';
+let storageError = '';
+let compareAId = null;
+let compareBId = null;
 
 const form = document.getElementById('offer-form');
 const rawTextEl = document.getElementById('rawText');
 const resultsEl = document.getElementById('results');
 const sourceModeLabel = document.getElementById('source-mode-label');
 
+let offerStorage;
+try {
+  offerStorage = createOfferStorage(window.localStorage);
+} catch {
+  offerStorage = createOfferStorage(null);
+}
+savedOffers = offerStorage.loadAll();
+
+function tr(key) {
+  return t(getLang(), key);
+}
+
+function statusText(status) {
+  return TRANSLATIONS[getLang()]?.statusDescriptions?.[status]
+    || TRANSLATIONS[DEFAULT_LANG].statusDescriptions[status]
+    || status;
+}
+
+function template(key, values) {
+  return Object.entries(values).reduce(
+    (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+    tr(key),
+  );
+}
+
 async function loadRules() {
   if (rulesData) return rulesData;
   const response = await fetch('../rules/pl.json');
-  if (!response.ok) throw new Error('Nie udało się wczytać rules/pl.json.');
+  if (!response.ok) throw new Error(tr('rulesLoadError'));
   rulesData = await response.json();
   return rulesData;
 }
@@ -66,7 +100,7 @@ function readOptionalNumber(id, label) {
 
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0) {
-    throw new Error(`${label} musi być nieujemną liczbą albo null.`);
+    throw new Error(template('invalidNumber', { label }));
   }
   return value;
 }
@@ -82,9 +116,9 @@ function readOverrides() {
   setIfPresent('ovContract', 'contractType');
   setIfPresent('ovPayType', 'payType');
 
-  const payMin = readOptionalNumber('ovPayMin', 'Wynagrodzenie min.');
-  const payMax = readOptionalNumber('ovPayMax', 'Wynagrodzenie max.');
-  const weeklyHours = readOptionalNumber('ovWeeklyHours', 'Godziny tygodniowo');
+  const payMin = readOptionalNumber('ovPayMin', tr('payMinLabel'));
+  const payMax = readOptionalNumber('ovPayMax', tr('payMaxLabel'));
+  const weeklyHours = readOptionalNumber('ovWeeklyHours', tr('weeklyHoursLabel'));
   if (payMin !== undefined) overrides.payMin = payMin;
   if (payMax !== undefined) overrides.payMax = payMax;
   if (weeklyHours !== undefined) overrides.weeklyHours = weeklyHours;
@@ -112,99 +146,462 @@ function makeSourceLink(url, label) {
   }
 }
 
+function registerStaticTranslations() {
+  const selectors = [
+    ['#page-title', 'pageHeading'],
+    ['.kicker', 'kicker'],
+    ['.intro .lede', 'introLede'],
+    ['.intro-aside p', 'rulesNote'],
+    ['.input-panel .panel-heading h2', 'inputTitle'],
+    ['.input-panel .panel-heading p', 'inputSubtitle'],
+    ['.report-panel .panel-heading h2', 'reportTitle'],
+    ['.footer strong', 'footerStrong'],
+    ['.footer span', 'footerSpan'],
+    ['#clear-btn', 'clear'],
+    ['#offer-form button[type="submit"]', 'runCheck'],
+  ];
+  for (const [selector, key] of selectors) {
+    const node = document.querySelector(selector);
+    if (node) node.dataset.langText = key;
+  }
+
+  const introAside = document.querySelector('.intro-aside');
+  if (introAside) introAside.dataset.langAria = 'rulesAria';
+  const ageHint = document.querySelector('#ageYears + .field-hint');
+  if (ageHint) ageHint.dataset.langText = 'ageHint';
+
+  const labelKeys = {
+    rawText: 'rawTextLabel',
+    workDate: 'workDateLabel',
+    ageYears: 'ageLabel',
+    educationStatus: 'educationLabel',
+    isOwnEmployer: 'ownEmployerLabel',
+    dateOfBirth: 'dateOfBirthLabel',
+    payoutDate: 'payoutDateLabel',
+    under26ForZus: 'under26ZusLabel',
+    under26ForPit: 'under26PitLabel',
+    annualLimit: 'annualLimitLabel',
+    smallContract: 'smallContractLabel',
+    nonEmployee: 'nonEmployeeLabel',
+    nonResident: 'nonResidentLabel',
+    ovContract: 'contractTypeLabel',
+    ovPayType: 'payTypeLabel',
+    ovPayMin: 'payMinLabel',
+    ovPayMax: 'payMaxLabel',
+    ovGrossNet: 'grossNetLabel',
+    ovWeeklyHours: 'weeklyHoursLabel',
+    ovFte: 'fteLabel',
+    ovCommission: 'commissionLabel',
+    ovSelfScheduled: 'selfScheduledLabel',
+  };
+  for (const [id, key] of Object.entries(labelKeys)) {
+    const label = document.querySelector(`label[for="${id}"]`);
+    if (label) label.dataset.langText = key;
+  }
+
+  const optionKeys = {
+    educationStatus: {
+      unknown: 'educationUnknown',
+      high_school: 'educationHighSchool',
+      university_student: 'educationUniversity',
+      phd_or_postgrad: 'educationPhd',
+      gap_between_degrees: 'educationGap',
+      not_a_student: 'educationNotStudent',
+    },
+    isOwnEmployer: { null: 'notProvided', false: 'noOtherEntity', true: 'yesSameEmployer' },
+    under26ForZus: { null: 'notProvided', true: 'yes', false: 'no' },
+    under26ForPit: { null: 'notProvided', true: 'yes', false: 'no' },
+    annualLimit: { null: 'notProvided', true: 'yes', false: 'no' },
+    smallContract: { null: 'notProvided', false: 'no', true: 'yes' },
+    nonEmployee: { null: 'notProvided', true: 'yes', false: 'no' },
+    nonResident: { null: 'notProvided', false: 'no', true: 'yes' },
+    ovContract: {
+      '': 'useParsed', null: 'clearNull', uop: 'contractUop', zlecenie: 'contractZlecenie',
+      dzielo: 'contractDzielo', b2b: 'contractB2b', unknown: 'contractUnknown',
+    },
+    ovPayType: {
+      '': 'useParsed', null: 'clearNull', hourly: 'payHourly', monthly: 'payMonthly', unknown: 'payUnknown',
+    },
+    ovGrossNet: {
+      '': 'useParsed', null: 'clearNull', gross: 'gross', net: 'net', unknown: 'grossNetUnknown',
+    },
+    ovFte: {
+      '': 'useParsed', null: 'clearNull', '1': 'fteFull', '0.75': 'fteThreeQuarter',
+      '0.5': 'fteHalf', '0.25': 'fteQuarter',
+    },
+    ovCommission: { '': 'useParsed', null: 'clearNull', true: 'yes', false: 'no' },
+    ovSelfScheduled: { '': 'useParsed', null: 'clearNull', true: 'yes', false: 'no' },
+  };
+  for (const [id, keys] of Object.entries(optionKeys)) {
+    const select = document.getElementById(id);
+    if (!select) continue;
+    for (const option of select.options) {
+      if (Object.hasOwn(keys, option.value)) option.dataset.langText = keys[option.value];
+    }
+  }
+
+  const summaries = document.querySelectorAll('.input-panel details summary');
+  if (summaries[0]) summaries[0].dataset.langText = 'optionalBirthPit';
+  if (summaries[1]) summaries[1].dataset.langText = 'manualOverrides';
+  const rawText = document.getElementById('rawText');
+  if (rawText) rawText.dataset.langPlaceholder = 'rawTextPlaceholder';
+  const overrideNote = document.querySelector('.override-note');
+  if (overrideNote && !overrideNote.querySelector('[data-lang-text="overrideNoteBefore"]')) {
+    overrideNote.dataset.langText = 'overrideNote';
+  }
+
+  const title = document.querySelector('title');
+  if (title) title.dataset.langTitle = 'pageTitle';
+  const description = document.querySelector('meta[name="description"]');
+  if (description) description.dataset.langContent = 'metaDescription';
+  const brand = document.querySelector('.brand');
+  if (brand) brand.dataset.langAria = 'homeLabel';
+  const edition = document.querySelector('.edition');
+  if (edition) edition.dataset.langText = 'edition';
+  const languageSwitch = document.getElementById('language-switch');
+  if (languageSwitch) languageSwitch.dataset.langAria = 'languageLabel';
+}
+
+function syncLanguageButtons() {
+  document.querySelectorAll('button[data-lang]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.lang === getLang()));
+  });
+}
+
 function emptyReport() {
   const box = el('div', 'empty-report');
   box.appendChild(el('span', 'empty-mark', '—'));
   box.lastChild.setAttribute('aria-hidden', 'true');
-  box.appendChild(el('h3', null, 'Tu pojawi się raport'));
-  box.appendChild(
-    el(
-      'p',
-      null,
-      isCleanApp
-        ? 'Wklej ofertę, uzupełnij kontekst i kliknij „Sprawdź ofertę”.'
-        : 'Wklej ofertę albo wybierz syntetyczny przykład, uzupełnij kontekst i kliknij „Sprawdź ofertę”.',
-    ),
-  );
+  box.appendChild(el('h3', null, tr('emptyTitle')));
+  box.appendChild(el('p', null, tr('emptyStateClean')));
   return box;
 }
 
+function renderEmpty() {
+  sourceModeLabel.textContent = tr('sourceWaiting');
+  resultsEl.replaceChildren(emptyReport(), buildCompareSection());
+}
+
 function renderErrors(errors) {
+  currentResult = null;
   resultsEl.replaceChildren();
   document.dispatchEvent(new CustomEvent('termslint:reset'));
-  sourceModeLabel.textContent = 'Błąd walidacji';
+  sourceModeLabel.textContent = tr('sourceValidationError');
   const box = el('div', 'error-box');
-  box.appendChild(el('strong', null, 'Nie udało się wykonać sprawdzenia:'));
+  box.appendChild(el('strong', null, tr('validationErrorTitle')));
   const list = el('ul');
-  for (const error of errors) list.appendChild(el('li', null, error));
+  for (const error of errors) list.appendChild(el('li', null, localizedText(error)));
   box.appendChild(list);
-  resultsEl.appendChild(box);
+  resultsEl.append(box, buildCompareSection());
 }
 
 function formatPay(offer) {
   if (offer.payType === 'unknown' || offer.payMin === null) return 'null';
-  if (offer.payMax === null) return `${offer.payMin} PLN (max: null)`;
+  if (offer.payMax === null) return `${offer.payMin} PLN (${tr('maxNull')})`;
   if (offer.payMin === offer.payMax) return `${offer.payMin} PLN`;
   return `${offer.payMin}–${offer.payMax} PLN`;
 }
 
-function renderResult(result) {
+function localized(value) {
+  return translateReportLabel(value, getLang());
+}
+
+function localizedText(value) {
+  return translateReportText(value, getLang());
+}
+
+function buildEmployerMessageSection(result) {
+  const section = el('section', 'missing-box');
+  section.id = 'employer-message';
+  section.append(
+    el('strong', null, tr('messageTitle')),
+    el('p', 'field-hint', tr('messageHint')),
+  );
+
+  const message = generateEmployerMessage(result.flags || [], getLang());
+  if (!message.text) {
+    section.appendChild(el('p', 'field-hint', tr('messageEmpty')));
+    return section;
+  }
+
+  const text = el('textarea', 'offer-textarea');
+  text.readOnly = true;
+  text.rows = 8;
+  text.value = message.text;
+  text.setAttribute('aria-label', tr('messageTitle'));
+
+  const copyButton = el('button', 'btn btn-secondary', tr('copyMessage'));
+  copyButton.type = 'button';
+  const status = el('p', 'field-hint');
+  status.setAttribute('aria-live', 'polite');
+
+  copyButton.addEventListener('click', async () => {
+    try {
+      if (globalThis.navigator?.clipboard?.writeText) {
+        await globalThis.navigator.clipboard.writeText(message.text);
+      } else {
+        text.focus();
+        text.select();
+        if (!document.execCommand('copy')) throw new Error('copy failed');
+      }
+      status.textContent = tr('copied');
+    } catch {
+      status.textContent = tr('copyError');
+    }
+  });
+
+  section.append(text, copyButton, status);
+  return section;
+}
+
+function storageEntry(result) {
+  const offer = result.effectiveOffer;
+  const flags = result.flags || [];
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    label: rawTextEl.value.trim().slice(0, 80) || tr('compareA'),
+    status: result.status,
+    contractType: offer.contractType,
+    payType: offer.payType,
+    payMin: offer.payMin,
+    payMax: offer.payMax,
+    grossNetExplicit: offer.grossNetExplicit,
+    flags,
+    redFlagCount: flags.filter((flag) => flag.severity === 'red_flag').length,
+    reviewFlagCount: flags.filter((flag) => flag.severity === 'review').length,
+    zusStatus: result.deductionSummary.zus.status,
+    pitStatus: result.deductionSummary.pit.status,
+  };
+}
+
+function saveCurrentResult(result) {
+  try {
+    const saved = offerStorage.saveOffer(storageEntry(result), true);
+    if (!saved.saved) {
+      saveEnabled = false;
+      storageError = 'storageError';
+      refreshCompareSection();
+      return;
+    }
+    storageError = '';
+    savedOffers = saved.items;
+    comparison = null;
+    comparisonError = '';
+    refreshCompareSection();
+  } catch {
+    // Storage can be unavailable in private browsing; the report still works.
+    saveEnabled = false;
+    storageError = 'storageError';
+    refreshCompareSection();
+  }
+}
+
+function refreshCompareSection() {
+  const current = document.getElementById('compare-section');
+  if (current) current.replaceWith(buildCompareSection());
+}
+
+function comparisonValue(field, value) {
+  if (value === null || value === undefined) return localized('unknown');
+  if (['status', 'contractType', 'zusStatus', 'pitStatus'].includes(field)) {
+    return localized(value);
+  }
+  if (field === 'pay' && typeof value === 'string') {
+    return value.replace(/\((hourly|monthly|unknown), (gross|net|unknown)\)/, (match, payType, grossNet) =>
+      `(${localized(payType)}, ${localized(grossNet)})`,
+    );
+  }
+  return String(value);
+}
+
+function buildCompareSection() {
+  const section = el('section', 'missing-box');
+  section.id = 'compare-section';
+  section.append(
+    el('strong', null, tr('compareTitle')),
+    el('p', 'field-hint', tr('compareHint')),
+  );
+  if (storageError) section.appendChild(el('p', 'field-hint', tr('storageError')));
+
+  const toggleLabel = el('label', 'field-label');
+  toggleLabel.htmlFor = 'save-offers-toggle';
+  const toggle = el('input');
+  toggle.type = 'checkbox';
+  toggle.id = 'save-offers-toggle';
+  toggle.checked = saveEnabled;
+  toggleLabel.append(toggle, document.createTextNode(` ${tr('saveToggleLabel')}`));
+  toggle.addEventListener('change', () => {
+    saveEnabled = toggle.checked;
+    comparisonError = '';
+    if (saveEnabled && currentResult) saveCurrentResult(currentResult);
+    else refreshCompareSection();
+  });
+  section.appendChild(toggleLabel);
+
+  const clearButton = el('button', 'btn btn-secondary', tr('clearSaved'));
+  clearButton.type = 'button';
+  clearButton.addEventListener('click', () => {
+    try {
+      offerStorage.clearAll();
+    } catch {
+      // Ignore storage errors and clear the in-memory comparison state.
+    }
+    savedOffers = [];
+    comparison = null;
+    comparisonError = '';
+    storageError = '';
+    compareAId = null;
+    compareBId = null;
+    refreshCompareSection();
+  });
+  section.appendChild(clearButton);
+
+  const savedIds = new Set(savedOffers.map((offer) => offer.id));
+  if (!savedIds.has(compareAId)) compareAId = savedOffers[0]?.id || null;
+  if (!savedIds.has(compareBId)) {
+    compareBId = savedOffers.find((offer) => offer.id !== compareAId)?.id || null;
+  }
+
+  const makeSelect = (id, selectedId) => {
+    const select = el('select', 'control');
+    select.id = id;
+    const placeholder = el('option', null, savedOffers.length ? tr('compareEmpty') : tr('compareNoSaved'));
+    placeholder.value = '';
+    select.appendChild(placeholder);
+    for (const offer of savedOffers) {
+      const option = el('option', null, `${offer.label} · ${offer.savedAt}`);
+      option.value = offer.id;
+      option.selected = offer.id === selectedId;
+      select.appendChild(option);
+    }
+    select.value = selectedId || '';
+    select.addEventListener('change', () => {
+      if (id === 'compare-a') compareAId = select.value;
+      else compareBId = select.value;
+      comparison = null;
+      comparisonError = '';
+      refreshCompareSection();
+    });
+    return select;
+  };
+
+  const labelA = el('label', 'field-label', tr('compareA'));
+  labelA.htmlFor = 'compare-a';
+  const labelB = el('label', 'field-label', tr('compareB'));
+  labelB.htmlFor = 'compare-b';
+  const selectA = makeSelect('compare-a', compareAId);
+  const selectB = makeSelect('compare-b', compareBId);
+  compareAId = selectA.value;
+  compareBId = selectB.value;
+  section.append(labelA, selectA, labelB, selectB);
+
+  const compareButton = el('button', 'btn btn-primary', tr('compareButton'));
+  compareButton.type = 'button';
+  compareButton.disabled = savedOffers.length < 2;
+  compareButton.addEventListener('click', () => {
+    const offerA = savedOffers.find((offer) => offer.id === selectA.value);
+    const offerB = savedOffers.find((offer) => offer.id === selectB.value);
+    comparison = offerA && offerB && offerA.id !== offerB.id
+      ? compareOffers(offerA, offerB)
+      : null;
+    comparisonError = comparison ? '' : 'compareError';
+    refreshCompareSection();
+  });
+  section.appendChild(compareButton);
+
+  if (comparisonError) {
+    section.appendChild(el('p', 'field-hint', tr('compareError')));
+  }
+  if (comparison) {
+    const table = el('table', 'kv-table');
+    const header = el('tr');
+    header.append(
+      el('th', null, tr('compareTitle')),
+      el('th', null, tr('compareA')),
+      el('th', null, tr('compareB')),
+    );
+    table.appendChild(header);
+    for (const row of comparison.rows) {
+      const trElement = el('tr');
+      trElement.append(
+        el('th', null, localized(row.field)),
+        el('td', null, comparisonValue(row.field, row.a)),
+        el('td', null, comparisonValue(row.field, row.b)),
+      );
+      table.appendChild(trElement);
+    }
+    section.appendChild(table);
+    section.appendChild(el('p', 'field-hint', tr('compareNote')));
+  } else if (!comparisonError) {
+    section.appendChild(el(
+      'p',
+      'field-hint',
+      savedOffers.length < 2 ? tr('compareNoSaved') : tr('compareEmpty'),
+    ));
+  }
+
+  return section;
+}
+
+function renderResult(result, preserveBoard = false) {
+  currentResult = result;
   resultsEl.replaceChildren();
   sourceModeLabel.textContent =
     result.sourceMode === 'synthetic'
-      ? 'Przykład syntetyczny'
+      ? tr('sourceSynthetic')
       : result.sourceMode === 'live'
-        ? 'Źródło live'
-        : 'Wklejony tekst';
+        ? tr('sourceLive')
+        : tr('sourcePasted');
 
   const banner = el('div', `status-banner status-banner--${result.status}`);
   banner.appendChild(el('div', 'status-code', result.status));
-  banner.appendChild(
-    el('p', 'status-desc', STATUS_DESCRIPTIONS[result.status] || 'Wynik wymaga weryfikacji.'),
-  );
+  banner.appendChild(el('p', 'status-desc', statusText(result.status)));
   resultsEl.appendChild(banner);
 
   const badgeRow = el('div', 'badge-row');
   for (const badge of result.statusBadges) {
-    badgeRow.appendChild(el('span', 'badge', badge));
+    badgeRow.appendChild(el('span', 'badge', localizedText(badge)));
   }
   resultsEl.appendChild(badgeRow);
 
   if (result.missingFields.length > 0) {
     const missing = el('div', 'missing-box');
-    missing.appendChild(el('strong', null, 'Braki do uzupełnienia:'));
+    missing.appendChild(el('strong', null, tr('missingFieldsTitle')));
     const list = el('ul');
-    for (const field of result.missingFields) list.appendChild(el('li', null, field));
+    for (const field of result.missingFields) {
+      list.appendChild(el('li', null, localized(field)));
+    }
     missing.appendChild(list);
     resultsEl.appendChild(missing);
   }
 
-  resultsEl.appendChild(el('p', 'section-label', `Ustalenia (${result.flags.length})`));
+  resultsEl.appendChild(el('p', 'section-label', `${tr('findingsLabel')} (${result.flags.length})`));
   if (result.flags.length === 0) {
     const unknownDeduction =
-      result.deductionSummary.zus.status === 'unknown' ||
-      result.deductionSummary.pit.status === 'unknown';
-    const message = unknownDeduction
-      ? 'Nie ma flag tekstowych. Raport wymaga jednak uzupełnienia kontekstu ZUS lub PIT.'
-      : 'Nie uruchomiono skonfigurowanych reguł dla podanych danych.';
-    resultsEl.appendChild(el('p', 'field-hint', message));
+      result.deductionSummary.zus.status === 'unknown'
+      || result.deductionSummary.pit.status === 'unknown';
+    resultsEl.appendChild(el(
+      'p',
+      'field-hint',
+      unknownDeduction ? tr('noFlagsMessage') : tr('noFlagsContextMessage'),
+    ));
   } else {
     const list = el('div', 'flags-list');
     for (const flag of result.flags) {
       const item = el('article', `flag-item flag-item--${flag.severity}`);
       const top = el('div', 'flag-top');
       top.appendChild(el('span', 'flag-id', flag.ruleId));
-      top.appendChild(el('span', `flag-sev flag-sev--${flag.severity}`, flag.severity));
+      top.appendChild(el('span', `flag-sev flag-sev--${flag.severity}`, localized(flag.severity)));
       item.appendChild(top);
 
       if (flag.quote) item.appendChild(el('blockquote', 'flag-quote', `„${flag.quote}”`));
-      item.appendChild(el('p', 'flag-reason', flag.reason));
+      item.appendChild(el('p', 'flag-reason', localizedText(flag.reason)));
 
-      const sourceLink = makeSourceLink(flag.officialSourceUrl, 'Oficjalne źródło');
+      const sourceLink = makeSourceLink(flag.officialSourceUrl, tr('officialSource'));
       if (flag.effectiveFrom || sourceLink) {
         const meta = el('div', 'flag-meta');
         if (flag.effectiveFrom) {
-          meta.appendChild(document.createTextNode(`Obowiązuje od ${flag.effectiveFrom}`));
+          meta.appendChild(document.createTextNode(`${tr('effectiveFrom')} ${flag.effectiveFrom}`));
         }
         if (flag.effectiveFrom && sourceLink) meta.appendChild(document.createTextNode(' · '));
         if (sourceLink) meta.appendChild(sourceLink);
@@ -215,7 +612,7 @@ function renderResult(result) {
     resultsEl.appendChild(list);
   }
 
-  resultsEl.appendChild(el('p', 'section-label', 'ZUS i PIT — osobne kontrole'));
+  resultsEl.appendChild(el('p', 'section-label', tr('deductionsLabel')));
   const grid = el('div', 'summary-grid');
   for (const [label, block] of [
     ['ZUS', result.deductionSummary.zus],
@@ -223,12 +620,14 @@ function renderResult(result) {
   ]) {
     const box = el('div', 'summary-box');
     box.appendChild(el('div', 'section-label', label));
-    box.appendChild(el('div', 'summary-status', block.status));
+    box.appendChild(el('div', 'summary-status', localized(block.status)));
     const reasons = el('ul', 'summary-list');
-    for (const reason of block.reasons) reasons.appendChild(el('li', null, reason));
+    for (const reason of block.reasons) {
+      reasons.appendChild(el('li', null, localizedText(reason)));
+    }
     box.appendChild(reasons);
 
-    const sourceLink = makeSourceLink(block.officialSourceUrl, 'Źródło');
+    const sourceLink = makeSourceLink(block.officialSourceUrl, tr('source'));
     if (sourceLink) {
       const meta = el('div', 'flag-meta');
       meta.appendChild(sourceLink);
@@ -239,20 +638,22 @@ function renderResult(result) {
   resultsEl.appendChild(grid);
 
   const details = el('details', 'disclosure');
-  details.appendChild(el('summary', null, 'Pokaż sparsowane i efektywne pola'));
+  details.appendChild(el('summary', null, tr('parsedFieldsTitle')));
   const body = el('div', 'disclosure-body');
   const table = el('table', 'kv-table');
   const offer = result.effectiveOffer;
   const rows = [
-    ['contractType', offer.contractType],
-    ['payType', offer.payType],
-    ['payMin / payMax', formatPay(offer)],
-    ['grossNetExplicit', offer.grossNetExplicit],
-    ['uopFte', offer.uopFte ?? 'null'],
-    ['weeklyHours', offer.weeklyHours ?? 'null'],
+    [tr('contractTypeLabel'), localized(offer.contractType)],
+    [tr('payTypeLabel'), localized(offer.payType)],
+    [tr('fieldPay'), formatPay(offer)],
+    [tr('grossNetLabel'), localized(offer.grossNetExplicit)],
+    [tr('fteLabel'), offer.uopFte ?? 'null'],
+    [tr('weeklyHoursLabel'), offer.weeklyHours ?? 'null'],
     [
-      'overriddenFields',
-      result.overriddenFields.length ? result.overriddenFields.join(', ') : 'brak',
+      tr('fieldOverriddenFields'),
+      result.overriddenFields.length
+        ? result.overriddenFields.map((field) => localized(field)).join(', ')
+        : tr('none'),
     ],
   ];
   for (const [key, value] of rows) {
@@ -266,14 +667,20 @@ function renderResult(result) {
   resultsEl.appendChild(details);
 
   const notes = el('ul', 'notes-list');
-  for (const note of result.deductionSummary.notes) notes.appendChild(el('li', null, note));
+  for (const note of result.deductionSummary.notes) {
+    notes.appendChild(el('li', null, localizedText(note)));
+  }
   resultsEl.appendChild(notes);
+  resultsEl.append(buildEmployerMessageSection(result), buildCompareSection());
 
-  document.dispatchEvent(
-    new CustomEvent('termslint:result', {
-      detail: { result },
-    }),
-  );
+  document.dispatchEvent(new CustomEvent('termslint:result', {
+    detail: { result, preserveBoard },
+  }));
+}
+
+function renderCurrent() {
+  if (currentResult) renderResult(currentResult, true);
+  else renderEmpty();
 }
 
 rawTextEl.addEventListener('input', () => {
@@ -287,15 +694,18 @@ document.querySelectorAll('[data-sample]').forEach((button) => {
     rawTextEl.value = sample.text;
     document.getElementById('workDate').value = sample.workDate;
     currentSourceMode = 'synthetic';
-    sourceModeLabel.textContent = 'Przykład syntetyczny załadowany';
+    sourceModeLabel.textContent = tr('sourceSampleLoaded');
   });
 });
 
 document.getElementById('clear-btn').addEventListener('click', () => {
   form.reset();
   currentSourceMode = 'pasted';
-  sourceModeLabel.textContent = 'Oczekuje na dane';
-  resultsEl.replaceChildren(emptyReport());
+  currentResult = null;
+  comparison = null;
+  comparisonError = '';
+  sourceModeLabel.textContent = tr('sourceWaiting');
+  renderEmpty();
   document.dispatchEvent(new CustomEvent('termslint:reset'));
 });
 
@@ -332,7 +742,20 @@ form.addEventListener('submit', async (event) => {
       return;
     }
     renderResult(result);
+    if (saveEnabled) saveCurrentResult(result);
   } catch (error) {
-    renderErrors([error.message || 'Wystąpił nieoczekiwany błąd.']);
+    renderErrors([error.message || tr('validationErrorTitle')]);
   }
 });
+
+document.querySelectorAll('button[data-lang]').forEach((button) => {
+  button.addEventListener('click', () => setLang(button.dataset.lang));
+});
+
+document.addEventListener('termslint:language', () => {
+  syncLanguageButtons();
+  renderCurrent();
+});
+
+registerStaticTranslations();
+setLang(DEFAULT_LANG);
