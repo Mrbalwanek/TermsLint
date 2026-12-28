@@ -1,0 +1,608 @@
+// Quotes from the pasted offer always stay in their original language.
+export const DEFAULT_LANG = 'en';
+
+export const TRANSLATIONS = {
+  en: {
+    appTag: 'PL · 2026/2027',
+    disclaimer: 'Decision support for everyday use — not legal, tax, or financial advice.',
+    pageTitle: 'TermsLint — Offer to review',
+    metaDescription: 'TermsLint — deterministic review of job offers in Poland. Decision support, not legal advice.',
+    homeLabel: 'TermsLint — home',
+    edition: 'Offer review / PL',
+    kicker: 'Offer review / decision support',
+    pageHeading: 'Offer to review',
+    introLede: 'Paste the offer text and enter your context. TermsLint will identify missing, ambiguous, and unclear items.',
+    rulesNote: 'Rules are explicit. Quotes come from your text, and unknown information is not guessed.',
+    inputTitle: 'Offer Input',
+    inputSubtitle: 'Runs locally in browser. Nothing is uploaded.',
+    rawTextLabel: 'Job offer text (Polish or English)',
+    rawTextPlaceholder: 'Paste the job listing text here...',
+    samplesLabel: 'Synthetic test examples:',
+    workDateLabel: 'Planned work date',
+    ageLabel: 'Age on work date',
+    educationLabel: 'Education status',
+    ownEmployerLabel: 'Own uop employer / beneficiary?',
+    runCheck: 'Run check',
+    clear: 'Clear',
+    reportTitle: 'Lint Report',
+    reportReady: 'Ready',
+    emptyState: 'Paste an offer or load a synthetic test example, enter your context, and click Run check.',
+    emptyTitle: 'The report will appear here',
+    emptyStateClean: 'Paste an offer, enter your context, and click Run check.',
+    findingsLabel: 'Findings',
+    deductionsLabel: 'Deductions (separate checks)',
+    messageTitle: 'Polite message to employer (copy & paste)',
+    messageHint: 'Built from templates — no AI used. Always read before sending.',
+    messageEmpty: 'No matching clarification questions for these findings.',
+    copyMessage: 'Copy message',
+    copied: 'Copied',
+    copyError: 'Could not copy. Select the text and copy it manually.',
+    saveToggleLabel: 'Save checked offers in this browser (optional, localStorage only)',
+    clearSaved: 'Clear saved offers',
+    compareTitle: 'Compare two saved offers (A vs B)',
+    compareHint: 'Factual comparison only — does not declare a winner or guarantee safety.',
+    compareA: 'Offer A',
+    compareB: 'Offer B',
+    compareButton: 'Compare A vs B',
+    compareEmpty: 'Select two saved offers to compare.',
+    compareNoSaved: 'No saved offers yet. Enable saving and run a check.',
+    languageLabel: 'Language',
+    educationUnknown: 'Not selected',
+    educationHighSchool: 'High school / technical school student',
+    educationUniversity: 'University student',
+    educationPhd: 'PhD / postgraduate studies',
+    educationGap: 'Break between degrees',
+    educationNotStudent: 'Not studying',
+    notProvided: 'Not provided',
+    noOtherEntity: 'No — another entity',
+    yesSameEmployer: 'Yes — the same employer',
+    yes: 'Yes',
+    no: 'No',
+    optionalBirthPit: 'Optional: date of birth and PIT Zero details',
+    dateOfBirthLabel: 'Date of birth',
+    payoutDateLabel: 'Planned payout date',
+    under26ZusLabel: 'Under 26 on the work date (ZUS)',
+    under26PitLabel: 'Under 26 on the payout date (PIT)',
+    annualLimitLabel: 'Annual income within the PLN 85,528 limit?',
+    smallContractLabel: 'Single contract up to PLN 200 gross?',
+    nonEmployeeLabel: 'Contractor who is not an employee?',
+    nonResidentLabel: 'Flat tax for a non-resident?',
+    manualOverrides: 'Manual corrections to parsed fields',
+    overrideNote: 'An empty field means the parsed value. Enter null to explicitly clear the field.',
+    contractTypeLabel: 'Contract type',
+    payTypeLabel: 'Pay unit',
+    payMinLabel: 'Minimum pay (PLN)',
+    payMaxLabel: 'Maximum pay (PLN)',
+    grossNetLabel: 'Gross / net',
+    weeklyHoursLabel: 'Hours per week',
+    fteLabel: 'FTE (uop)',
+    commissionLabel: 'Commission only?',
+    selfScheduledLabel: 'Self-scheduled time and place?',
+    useParsed: 'Use parsed',
+    clearNull: 'Clear (null)',
+    contractUop: 'uop — employment contract',
+    contractZlecenie: 'zlecenie',
+    contractDzielo: 'dzielo',
+    contractB2b: 'b2b',
+    contractUnknown: 'unknown',
+    payHourly: 'hourly',
+    payMonthly: 'monthly',
+    payUnknown: 'unknown',
+    gross: 'gross',
+    net: 'net',
+    grossNetUnknown: 'unknown',
+    sourceWaiting: 'Waiting for data',
+    sourceValidationError: 'Validation error',
+    sourceSynthetic: 'Synthetic example',
+    sourceLive: 'Live source',
+    sourcePasted: 'Pasted text',
+    sourceSampleLoaded: 'Synthetic example loaded',
+    validationErrorTitle: 'The check could not be completed:',
+    rulesLoadError: 'Could not load rules/pl.json.',
+    missingFieldsTitle: 'Missing fields to complete:',
+    noFlagsMessage: 'No textual flags. The report still requires ZUS or PIT context.',
+    noFlagsContextMessage: 'No configured rules were run for the provided data.',
+    officialSource: 'Official source',
+    source: 'Source',
+    effectiveFrom: 'Effective from',
+    parsedFieldsTitle: 'Show parsed and effective fields',
+    footerStrong: 'TermsLint supports decisions but does not replace legal, tax, or financial verification.',
+    footerSpan: ' Always confirm the terms with the employer and in official sources.',
+    boardEyebrow: 'Live report / drag & drop',
+    boardTitle: 'Decision board',
+  boardStagesTitle: 'Decision stages',
+    boardHelp: 'Drag a card between columns or use the Change stage button.',
+    resetBoard: 'Reset board',
+    boardEmptyStatus: 'The board is empty.',
+    boardEmptyLane: 'Drag a card here.',
+    boardNoFlags: 'No flags to move.',
+    boardCardsCount: '{count} cards on the board. You can move them freely.',
+    quoteContext: 'Quote in context',
+    close: 'Close',
+    changeStage: 'Change stage',
+    quoteButton: 'Show in text',
+    quoteMissing: 'This quote was not found literally in the current text.',
+    filterAll: 'All',
+    filterRedFlag: 'Errors',
+    filterReview: 'Needs review',
+    filterInfo: 'Info',
+    filterStatusEmpty: 'Run a check to populate the board.',
+    filterStatusCount: 'Visible findings: {visible} of {total}. Shortcuts 1–4 change the filter.',
+    stageReview: 'To review',
+    stageDiscuss: 'To discuss',
+    stageDone: 'Closed',
+    cardAria: '{ruleId}. Drag the card or use the button to change stage.',
+    statusDescriptions: {
+      no_flags_found: 'No configured rules matched. This does NOT mean the offer is safe or legally verified — always confirm details directly.',
+      needs_review: 'Some fields are missing, ambiguous, or need manual verification before signing.',
+      red_flags: 'One or more confirmed values conflict with a statutory threshold for the selected contract type and work date.',
+    },
+  },
+  pl: {
+    appTag: 'PL · 2026/2027',
+    disclaimer: 'Wsparcie codziennych decyzji — nie jest to porada prawna, podatkowa ani finansowa.',
+    pageTitle: 'TermsLint — Oferta do sprawdzenia',
+    metaDescription: 'TermsLint — deterministyczna kontrola treści ofert pracy w Polsce. Wsparcie decyzji, nie porada prawna.',
+    homeLabel: 'TermsLint — strona główna',
+    edition: 'Kontrola oferty / PL',
+    kicker: 'Kontrola oferty / wsparcie decyzji',
+    pageHeading: 'Oferta do sprawdzenia',
+    introLede: 'Wklej treść ogłoszenia i uzupełnij kontekst. TermsLint wskaże braki, niejasne zapisy i pytania do doprecyzowania.',
+    rulesNote: 'Reguły są zapisane jawnie. Cytaty pochodzą z Twojego tekstu, a nieznane informacje nie są zgadywane.',
+    inputTitle: 'Treść oferty',
+    inputSubtitle: 'Działa lokalnie w przeglądarce. Nic nie jest wysyłane.',
+    rawTextLabel: 'Tekst ogłoszenia (polski lub angielski)',
+    rawTextPlaceholder: 'Wklej tutaj treść ogłoszenia...',
+    samplesLabel: 'Syntetyczne przykłady testowe:',
+    workDateLabel: 'Planowana data pracy',
+    ageLabel: 'Wiek w dniu pracy',
+    educationLabel: 'Status edukacji',
+    ownEmployerLabel: 'Własny pracodawca z etatu (art. 8 ust. 2a)?',
+    runCheck: 'Sprawdź ofertę',
+    clear: 'Wyczyść',
+    reportTitle: 'Raport',
+    reportReady: 'Gotowe',
+    emptyState: 'Wklej ofertę lub wybierz przykład testowy, uzupełnij dane i kliknij Sprawdź ofertę.',
+    emptyTitle: 'Tu pojawi się raport',
+    emptyStateClean: 'Wklej ofertę, uzupełnij kontekst i kliknij Sprawdź ofertę.',
+    findingsLabel: 'Wykryte uwagi',
+    deductionsLabel: 'Składki i podatek (osobne sprawdzenie)',
+    messageTitle: 'Grzeczna wiadomość do pracodawcy (kopiuj i wklej)',
+    messageHint: 'Składane z gotowych szablonów — bez AI. Przeczytaj przed wysłaniem.',
+    messageEmpty: 'Brak dopasowanych pytań do tych ustaleń.',
+    copyMessage: 'Kopiuj wiadomość',
+    copied: 'Skopiowano',
+    copyError: 'Nie udało się skopiować. Zaznacz tekst i skopiuj go ręcznie.',
+    saveToggleLabel: 'Zapisuj sprawdzone oferty w tej przeglądarce (opcjonalnie, tylko localStorage)',
+    clearSaved: 'Usuń zapisane oferty',
+    compareTitle: 'Porównaj dwie zapisane oferty (A vs B)',
+    compareHint: 'Tylko zestawienie faktów — nie wskazuje „zwycięzcy” ani nie gwarantuje bezpieczeństwa.',
+    compareA: 'Oferta A',
+    compareB: 'Oferta B',
+    compareButton: 'Porównaj A vs B',
+    compareEmpty: 'Wybierz dwie zapisane oferty do porównania.',
+    compareNoSaved: 'Nie ma jeszcze zapisanych ofert. Włącz zapisywanie i wykonaj sprawdzenie.',
+    languageLabel: 'Język',
+    educationUnknown: 'Nie wybrano',
+    educationHighSchool: 'Uczeń liceum / technikum',
+    educationUniversity: 'Student studiów',
+    educationPhd: 'Doktorat / studia podyplomowe',
+    educationGap: 'Przerwa między etapami nauki',
+    educationNotStudent: 'Nie uczę się',
+    notProvided: 'Nie podano',
+    noOtherEntity: 'Nie — inny podmiot',
+    yesSameEmployer: 'Tak — ten sam pracodawca',
+    yes: 'Tak',
+    no: 'Nie',
+    optionalBirthPit: 'Opcjonalnie: data urodzenia i szczegóły PIT Zero',
+    dateOfBirthLabel: 'Data urodzenia',
+    payoutDateLabel: 'Planowana data wypłaty',
+    under26ZusLabel: 'Poniżej 26 lat na dzień pracy (ZUS)',
+    under26PitLabel: 'Poniżej 26 lat na dzień wypłaty (PIT)',
+    annualLimitLabel: 'Roczny limit dochodu do 85 528 zł?',
+    smallContractLabel: 'Pojedyncza umowa do 200 zł brutto?',
+    nonEmployeeLabel: 'Wykonawca niebędący pracownikiem?',
+    nonResidentLabel: 'Podatek zryczałtowany dla nierezydenta?',
+    manualOverrides: 'Ręczne poprawki pól sparsowanych',
+    overrideNote: 'Puste pole oznacza wartość z tekstu. Wpisz null, aby jawnie wyczyścić pole.',
+    contractTypeLabel: 'Typ umowy',
+    payTypeLabel: 'Jednostka wynagrodzenia',
+    payMinLabel: 'Wynagrodzenie min. (PLN)',
+    payMaxLabel: 'Wynagrodzenie max. (PLN)',
+    grossNetLabel: 'Brutto / netto',
+    weeklyHoursLabel: 'Godziny tygodniowo',
+    fteLabel: 'Wymiar etatu (uop)',
+    commissionLabel: 'Tylko prowizja?',
+    selfScheduledLabel: 'Samodzielny czas i miejsce?',
+    useParsed: 'Użyj parsowanego',
+    clearNull: 'Wyczyść (null)',
+    contractUop: 'uop — umowa o pracę',
+    contractZlecenie: 'zlecenie',
+    contractDzielo: 'dzielo',
+    contractB2b: 'b2b',
+    contractUnknown: 'unknown',
+    payHourly: 'godzinowa',
+    payMonthly: 'miesięczna',
+    payUnknown: 'unknown',
+    gross: 'brutto',
+    net: 'netto',
+    grossNetUnknown: 'unknown',
+    sourceWaiting: 'Oczekuje na dane',
+    sourceValidationError: 'Błąd walidacji',
+    sourceSynthetic: 'Przykład syntetyczny',
+    sourceLive: 'Źródło live',
+    sourcePasted: 'Wklejony tekst',
+    sourceSampleLoaded: 'Przykład syntetyczny załadowany',
+    validationErrorTitle: 'Nie udało się wykonać sprawdzenia:',
+    rulesLoadError: 'Nie udało się wczytać rules/pl.json.',
+    missingFieldsTitle: 'Braki do uzupełnienia:',
+    noFlagsMessage: 'Nie ma flag tekstowych. Raport wymaga jednak uzupełnienia kontekstu ZUS lub PIT.',
+    noFlagsContextMessage: 'Nie uruchomiono skonfigurowanych reguł dla podanych danych.',
+    officialSource: 'Oficjalne źródło',
+    source: 'Źródło',
+    effectiveFrom: 'Obowiązuje od',
+    parsedFieldsTitle: 'Pokaż sparsowane i efektywne pola',
+    footerStrong: 'TermsLint wspiera decyzje, ale nie zastępuje weryfikacji prawnej, podatkowej ani finansowej.',
+    footerSpan: ' Zawsze potwierdź warunki u pracodawcy i w oficjalnych źródłach.',
+    boardEyebrow: 'Raport na żywo / drag & drop',
+    boardTitle: 'Tablica decyzji',
+    boardStagesTitle: 'Etapy decyzji',
+    boardHelp: 'Przeciągnij kartę między kolumnami albo użyj przycisku „Zmień etap”.',
+    resetBoard: 'Reset tablicy',
+    boardEmptyStatus: 'Tablica jest pusta.',
+    boardEmptyLane: 'Przeciągnij tutaj kartę.',
+    boardNoFlags: 'Brak flag do przeniesienia.',
+    boardCardsCount: '{count} kart na tablicy. Możesz je swobodnie przenosić.',
+    quoteContext: 'Cytat w kontekście',
+    close: 'Zamknij',
+    changeStage: 'Zmień etap',
+    quoteButton: 'Pokaż w tekście',
+    quoteMissing: 'Ten cytat nie został znaleziony dosłownie w obecnym tekście.',
+    filterAll: 'Wszystkie',
+    filterRedFlag: 'Błędy',
+    filterReview: 'Do weryfikacji',
+    filterInfo: 'Info',
+    filterStatusEmpty: 'Wykonaj sprawdzenie, aby zapełnić tablicę.',
+    filterStatusCount: 'Widoczne ustalenia: {visible} z {total}. Skróty 1–4 zmieniają filtr.',
+    stageReview: 'Do sprawdzenia',
+    stageDiscuss: 'Do omówienia',
+    stageDone: 'Zamknięte',
+    cardAria: '{ruleId}. Przeciągnij kartę lub użyj przycisku, aby zmienić etap.',
+    statusDescriptions: {
+      no_flags_found: 'Żadna z zapisanych reguł nie wyłapała problemu. To NIE oznacza, że oferta jest bezpieczna lub w pełni zgodna z prawem — potwierdź szczegóły bezpośrednio.',
+      needs_review: 'Brakuje części danych albo pojawiły się kwestie do ręcznego sprawdzenia przed podpisaniem.',
+      red_flags: 'Co najmniej jedna potwierdzona wartość jest poniżej progu ustawowego dla wybranego typu umowy i daty.',
+    },
+  },
+};
+
+// Additional UI labels used by the integrated report and comparison controls.
+Object.assign(TRANSLATIONS.en, {
+  rulesAria: 'How the rules work',
+  ageHint: 'Or enter your date of birth below.',
+  overrideNoteBefore: 'An empty field means the parsed value. Enter ',
+  overrideNoteAfter: ' to explicitly clear the field.',
+  fteFull: '1.0 — full-time',
+  fteThreeQuarter: '0.75',
+  fteHalf: '0.5',
+  fteQuarter: '0.25',
+  maxNull: 'max: null',
+  none: 'none',
+  compareNote: 'Factual side-by-side comparison only — review each finding directly before choosing.',
+  storageError: 'The browser could not save this offer. Your report is still available.',
+  compareError: 'Select two different saved offers to compare.',
+  invalidNumber: '{label} must be a non-negative number or null.',
+  fieldContractType: 'Contract type',
+  fieldPay: 'Pay',
+  fieldGrossNetExplicit: 'Gross / net',
+  fieldUopFte: 'FTE (uop)',
+  fieldWeeklyHours: 'Hours per week',
+  fieldOverriddenFields: 'Overridden fields',
+  severityRedFlag: 'Error',
+  severityReview: 'Needs review',
+  severityInfo: 'Info',
+});
+
+Object.assign(TRANSLATIONS.pl, {
+  rulesAria: 'Zasady działania',
+  ageHint: 'Albo podaj datę urodzenia niżej.',
+  overrideNoteBefore: 'Puste pole oznacza wartość z tekstu. Wpisz ',
+  overrideNoteAfter: ', aby jawnie wyczyścić pole.',
+  fteFull: '1,0 — pełny etat',
+  fteThreeQuarter: '0,75',
+  fteHalf: '0,5',
+  fteQuarter: '0,25',
+  maxNull: 'maks.: null',
+  none: 'brak',
+  compareNote: 'Tylko zestawienie faktów — każde ustalenie sprawdź bezpośrednio przed wyborem.',
+  storageError: 'Przeglądarka nie zapisała oferty. Raport nadal jest dostępny.',
+  compareError: 'Wybierz dwie różne zapisane oferty do porównania.',
+  invalidNumber: '{label} musi być nieujemną liczbą albo null.',
+  fieldContractType: 'Typ umowy',
+  fieldPay: 'Wynagrodzenie',
+  fieldGrossNetExplicit: 'Brutto / netto',
+  fieldUopFte: 'Wymiar etatu (uop)',
+  fieldWeeklyHours: 'Godziny tygodniowo',
+  fieldOverriddenFields: 'Nadpisane pola',
+  severityRedFlag: 'Błąd',
+  severityReview: 'Do weryfikacji',
+  severityInfo: 'Info',
+});
+
+// Engine messages are translated at the presentation layer. The engine and its
+// rules remain language-neutral, and flag.quote is never passed through here.
+const PL_REPORT_TEXT = new Map(Object.entries({
+  'rawText must be a non-empty string.': 'rawText musi być niepustym tekstem.',
+  'context must be an object.': 'context musi być obiektem.',
+  'rules object (from rules/pl.json) is required.': 'Obiekt rules z rules/pl.json jest wymagany.',
+  'workDate is required in YYYY-MM-DD format.': 'workDate jest wymagany w formacie YYYY-MM-DD.',
+  'payoutDate must be in YYYY-MM-DD format.': 'payoutDate musi być w formacie YYYY-MM-DD.',
+  'dateOfBirth must be in YYYY-MM-DD format.': 'dateOfBirth musi być w formacie YYYY-MM-DD.',
+  'Computed age on workDate must be between 13 and 99.': 'Wiek obliczony na datę pracy musi mieścić się w zakresie 13–99.',
+  'Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.': 'Podaj dateOfBirth albo całkowity ageYearsOnWorkDate w zakresie 13–99.',
+  'payMin cannot be greater than payMax.': 'payMin nie może być większe niż payMax.',
+  'overrides must be an object.': 'overrides musi być obiektem.',
+  'under26ForZus conflicts with dateOfBirth and workDate.': 'under26ForZus jest sprzeczne z dateOfBirth i workDate.',
+  'under26ForPit conflicts with dateOfBirth and payoutDate.': 'under26ForPit jest sprzeczne z dateOfBirth i payoutDate.',
+  'uopFte override must be 0.25, 0.5, 0.75, 1, or null.': 'uopFte musi wynosić 0,25, 0,5, 0,75, 1 albo null.',
+  'Contract type is missing, ambiguous, or explicitly cleared by an override.':
+    'Typ umowy jest niepodany, niejednoznaczny albo został wyczyszczony ręczną poprawką.',
+  'Both hourly and monthly rates appear in the offer. Confirm which applies.':
+    'W ogłoszeniu pojawiły się stawka godzinowa i miesięczna. Potwierdź, która dotyczy tej pracy.',
+  'Pay amount, unit, or one pay bound is missing or was explicitly cleared by an override.':
+    'Brakuje kwoty, jednostki albo jednej granicy wynagrodzenia, lub pole zostało wyczyszczone poprawką.',
+  'The offer does not state whether the rate is gross (brutto) or net (netto), or the value was cleared by an override.':
+    'Ogłoszenie nie podaje, czy stawka jest brutto, czy netto, albo wartość została wyczyszczona poprawką.',
+  'Employment contract (uop) monthly pay requires FTE (e.g., full-time, 0.5) to check minimum wage.':
+    'Przy umowie o pracę i wynagrodzeniu miesięcznym wymiar etatu jest potrzebny do sprawdzenia minimalnego wynagrodzenia.',
+  'Statutory minimum wages are defined as gross (brutto). Confirm the gross amount.':
+    'Ustawowe minimalne wynagrodzenia podaje się w kwocie brutto. Potwierdź kwotę brutto.',
+  'Offer mentions an 18+/adult age requirement, which conflicts with your entered age (<18).':
+    'Ogłoszenie zawiera wymóg 18+/pełnoletniości, co jest sprzeczne z podanym przez Ciebie wiekiem (<18).',
+  'Offer appears to require university student status. Confirm whether high school / other status is accepted.':
+    'Ogłoszenie może wymagać statusu studenta. Potwierdź, czy akceptowani są także uczniowie lub inne osoby.',
+  'Offer mentions an unpaid trial period. Clarify whether trial hours are paid under a signed contract.':
+    'Ogłoszenie wspomina o niepłatnym okresie próbnym. Potwierdź, czy godziny próbne są płatne na podstawie umowy.',
+  'Offer mentions an upfront/registration/starter-kit fee. Ask why a candidate must pay before earning.':
+    'Ogłoszenie wspomina o opłacie, wpisowym lub zestawie startowym. Zapytaj, dlaczego kandydat ma płacić przed zarobieniem.',
+  'PIP describes umowa o dzielo as having no guaranteed minimum remuneration; this engine does not apply its zlecenie hourly-minimum check to dzielo. This is a review note, not legal verification.':
+    'PIP opisuje umowę o dzieło jako bez gwarantowanego minimalnego wynagrodzenia; silnik nie stosuje do niej sprawdzenia minimalnej stawki godzinowej dla zlecenia. To uwaga do sprawdzenia, nie weryfikacja prawna.',
+  'Contract type is missing or ambiguous.': 'Typ umowy jest niepodany albo niejednoznaczny.',
+  'Student/under-26 ZUS exemption applies to zlecenie, not standard uop employment.':
+    'Zwolnienie ZUS dla ucznia/studenta poniżej 26 lat dotyczy zlecenia, nie standardowej umowy o pracę.',
+  'Contract with/for your own uop employer can trigger ZUS (art. 8 ust. 2a).':
+    'Umowa z własnym pracodawcą z etatu lub na jego rzecz może powodować obowiązek ZUS (art. 8 ust. 2a).',
+  'Standalone umowa o dzielo with a non-employer generally does not trigger standard ZUS.':
+    'Samodzielna umowa o dzieło z podmiotem niebędącym pracodawcą zazwyczaj nie powoduje standardowego ZUS.',
+  'Confirm whether this dzielo is signed with or performed for your own uop employer.':
+    'Potwierdź, czy to dzieło jest zawarte z własnym pracodawcą z etatu lub wykonywane na jego rzecz.',
+  'B2B ZUS depends on business reliefs and other insurance titles outside this MVP.':
+    'ZUS przy B2B zależy od ulg i innych tytułów ubezpieczenia poza zakresem tego MVP.',
+  'Under-26 ZUS exemption ends at the start of the 26th birthday (art. 112 KC).':
+    'Zwolnienie ZUS dla osób poniżej 26 lat kończy się na początku 26. urodzin (art. 112 KC).',
+  'Own employer or work performed for own employer is not ZUS-exempt (art. 8 ust. 2a).':
+    'Praca dla własnego pracodawcy lub na jego rzecz nie korzysta ze zwolnienia ZUS (art. 8 ust. 2a).',
+  'Active pupil/student status, under 26 on workDate, and non-own employer appear met — verify active status & other titles.':
+    'Aktywny status ucznia/studenta, wiek poniżej 26 lat i inny pracodawca wydają się spełnione — zweryfikuj status i inne tytuły ubezpieczenia.',
+  'B2B income is excluded from PIT Zero (ulga dla młodych).':
+    'Dochód z B2B jest wyłączony z PIT Zero (ulga dla młodych).',
+  'Umowa o dzielo is outside standard PIT Zero relief; tax rules depend on cost type and contract details.':
+    'Umowa o dzieło jest poza standardową ulgą PIT Zero; zasady podatkowe zależą od kosztów i szczegółów umowy.',
+  'Confirm whether the contractor is NOT your employer (required for art. 30 ust. 1 pkt 5a).':
+    'Potwierdź, czy wykonawca NIE jest Twoim pracodawcą (wymagane dla art. 30 ust. 1 pkt 5a).',
+  'Non-resident lump-sum taxation has separate rules outside this MVP check.':
+    'Zryczałtowany podatek nierezydenta ma osobne zasady poza zakresem tego MVP.',
+  'Payout is after the 26th birthday, so PIT Zero does not apply.':
+    'Wypłata jest po 26. urodzinach, więc PIT Zero nie przysługuje.',
+  'Under-26 on payout date (including 26th birthday), within 85528 PLN annual limit, non-lump-sum — student status is NOT required for PIT Zero.':
+    'Poniżej 26 lat na datę wypłaty (włącznie z 26. urodzinami), w limicie 85 528 zł rocznie i bez opodatkowania ryczałtem — status studenta NIE jest wymagany dla PIT Zero.',
+  'Even when ZUS and PIT Zero conditions appear met, final take-home pay can be affected by PPK, voluntary sickness insurance, tax-deductible costs, or other income titles.':
+    'Nawet gdy warunki ZUS i PIT Zero wydają się spełnione, na wynagrodzenie netto mogą wpływać PPK, dobrowolne ubezpieczenie chorobowe, koszty uzyskania przychodu lub inne tytuły dochodu.',
+  'no_flags_found does NOT mean an offer is safe or legally verified — it only means no configured flag, missing field, or unknown ZUS/PIT result was found.':
+    'no_flags_found NIE oznacza, że oferta jest bezpieczna lub zweryfikowana prawnie — oznacza jedynie brak skonfigurowanej flagi, braku pola lub nieznanego wyniku ZUS/PIT.',
+  'Info flags are included in flags and produce needs_review; they are notes to check, not legal verification.':
+    'Flagi informacyjne są uwzględnione i powodują needs_review; są to uwagi do sprawdzenia, nie weryfikacja prawna.',
+  'Minor (<18)': 'Osoba niepełnoletnia (<18)',
+  'Adult (18+)': 'Osoba pełnoletnia (18+)',
+  'High school pupil': 'Uczeń szkoły średniej',
+  'University student': 'Student studiów',
+  'PhD / postgrad': 'Doktorat / studia podyplomowe',
+  'Gap between degrees': 'Przerwa między etapami nauki',
+  'Not a student': 'Nie uczę się',
+  'Education status unknown': 'Status edukacji nieznany',
+  'ZUS: exempt if conditions met': 'ZUS: zwolnienie przy spełnionych warunkach',
+  'ZUS: typically applies': 'ZUS: zazwyczaj dotyczy',
+  'ZUS: usually N/A standalone': 'ZUS: zazwyczaj nie dotyczy samodzielnie',
+  'ZUS: needs more info': 'ZUS: potrzebne więcej informacji',
+  'PIT Zero: eligible if conditions met': 'PIT Zero: przysługuje przy spełnionych warunkach',
+  'PIT: standard applies': 'PIT: standardowe opodatkowanie',
+  'PIT: flat 12% (small contract)': 'PIT: ryczałt 12% (mała umowa)',
+  'PIT Zero: excluded (B2B)': 'PIT Zero: wyłączone dla B2B',
+  'PIT: needs more info': 'PIT: potrzebne więcej informacji',
+}));
+
+const PL_REPORT_LABELS = {
+  contractType: 'Typ umowy',
+  pay: 'Wynagrodzenie',
+  payType: 'Jednostka wynagrodzenia',
+  grossNetExplicit: 'Brutto / netto',
+  redFlags: 'Błędy',
+  reviewFlags: 'Do weryfikacji',
+  zusStatus: 'Status ZUS',
+  pitStatus: 'Status PIT',
+  status: 'Status',
+  uop: 'umowa o pracę',
+  zlecenie: 'zlecenie',
+  dzielo: 'umowa o dzieło',
+  b2b: 'B2B',
+  unknown: 'nieznany',
+  hourly: 'godzinowa',
+  monthly: 'miesięczna',
+  gross: 'brutto',
+  net: 'netto',
+  no_flags_found: 'nie znaleziono flag',
+  needs_review: 'wymaga weryfikacji',
+  red_flags: 'wykryto błędy',
+  typically_applies: 'zazwyczaj dotyczy',
+  not_applicable_standalone: 'zazwyczaj nie dotyczy samodzielnie',
+  exempt_if_conditions_met: 'zwolnienie przy spełnionych warunkach',
+  excluded_b2b: 'wyłączone dla B2B',
+  taxable_standard: 'standardowe opodatkowanie',
+  flat_12_small_contract: 'ryczałt 12% (mała umowa)',
+  red_flag: 'błąd',
+  review: 'do weryfikacji',
+  info: 'info',
+  payMin: 'Wynagrodzenie min.',
+  payMax: 'Wynagrodzenie max.',
+  weeklyHours: 'Godziny tygodniowo',
+  uopFte: 'Wymiar etatu (uop)',
+  commissionOnly: 'Tylko prowizja',
+  selfScheduled: 'Samodzielny czas i miejsce',
+  overriddenFields: 'Nadpisane pola',
+  educationStatus: 'Status edukacji',
+  ageYearsOnWorkDate: 'Wiek na datę pracy',
+  workDate: 'Data pracy',
+  dateOfBirth: 'Data urodzenia',
+  payoutDate: 'Data wypłaty',
+  under26ForZus: 'Poniżej 26 lat (ZUS)',
+  under26ForPit: 'Poniżej 26 lat (PIT)',
+  annualQualifyingIncomeWithinLimit: 'Roczny limit dochodu',
+  singleContractUpTo200PLN: 'Pojedyncza umowa do 200 zł',
+  isOwnEmployerOrBeneficiary: 'Własny pracodawca / beneficjent',
+  isNonEmployeeContractor: 'Wykonawca niebędący pracownikiem',
+  isNonResidentFlatTax: 'Podatek zryczałtowany dla nierezydenta',
+};
+
+function translateContextList(value, lang) {
+  return value.split(', ').map((part) => {
+    const match = part.match(/^([^(]+?)(?:\s+\((.*)\))?$/);
+    if (!match) return translateReportLabel(part, lang);
+    const name = translateReportLabel(match[1].trim(), lang);
+    if (!match[2]) return name;
+    const detail = match[2]
+      .replace(/\bor\b/g, 'lub')
+      .split(' + ')
+      .map((token) => {
+        const trimmed = token.trim();
+        const prefix = trimmed.startsWith('lub ') ? 'lub ' : '';
+        return `${prefix}${translateReportLabel(trimmed.replace(/^lub\s+/, ''), lang)}`;
+      })
+      .join(' + ');
+    return `${name} (${detail})`;
+  }).join(', ');
+}
+
+const PL_DYNAMIC_PATTERNS = [
+  [/ageYearsOnWorkDate \(([^)]+)\) conflicts with dateOfBirth \(([^)]+)\)\./, (m) =>
+    `ageYearsOnWorkDate (${m[1]}) jest sprzeczne z dateOfBirth (${m[2]}).`],
+  [/Invalid educationStatus: (.+)\./, (m) => `Nieprawidłowy educationStatus: ${m[1]}.`],
+  [/Unknown override field: (.+)\./, (m) => `Nieznane pole nadpisania: ${m[1]}.`],
+  [/(.+) override must be omitted or null, not undefined\./, (m) =>
+    `Pole ${m[1]} można pominąć albo ustawić na null, nie undefined.`],
+  [/Invalid contractType override: (.+)\./, (m) => `Nieprawidłowy contractType: ${m[1]}.`],
+  [/Invalid payType override: (.+)\./, (m) => `Nieprawidłowy payType: ${m[1]}.`],
+  [/Invalid grossNetExplicit override: (.+)\./, (m) => `Nieprawidłowy grossNetExplicit: ${m[1]}.`],
+  [/(.+) override must be a finite non-negative number or null\./, (m) =>
+    `${m[1]} musi być skończoną nieujemną liczbą albo null.`],
+  [/(.+) override must be a boolean or null\./, (m) => `${m[1]} musi być wartością logiczną albo null.`],
+  [/Use only (.+); (.+) is a deprecated alias\./, (m) =>
+    `Użyj tylko ${m[1]}; ${m[2]} jest przestarzałym aliasem.`],
+  [/Multiple contract types detected \(([^)]+)\)\. Confirm which applies\./, (m) =>
+    `Wykryto kilka typów umowy (${m[1]}). Potwierdź, który dotyczy Twojej sytuacji.`],
+  [/Education status \(([^)]+)\) does not qualify for pupil\/student ZUS exemption\./, (m) =>
+    `Status edukacji (${m[1]}) nie kwalifikuje do zwolnienia ZUS dla ucznia/studenta.`],
+  [/Missing required context for ZUS check: (.+)\./, (m, lang) =>
+    `Brakuje wymaganego kontekstu do sprawdzenia ZUS: ${translateContextList(m[1], lang)}.`],
+  [/Single contract <= (\d+) PLN gross with a non-employee uses flat (\d+)% tax \(this contract only; does not disable PIT Zero on other income\)\./, (m) =>
+    `Pojedyncza umowa do ${m[1]} zł brutto z wykonawcą niebędącym pracodawcą używa stawki ${m[2]}% (tylko ta umowa; nie wyłącza PIT Zero dla innych dochodów).`],
+  [/Annual qualifying income exceeds (\d+) PLN limit\./, (m) =>
+    `Kwalifikujący się roczny dochód przekracza limit ${m[1]} zł.`],
+  [/Missing required context for PIT check: (.+)\./, (m, lang) =>
+    `Brakuje wymaganego kontekstu do sprawdzenia PIT: ${translateContextList(m[1], lang)}.`],
+  [/No configured minimum-wage evaluation for (.+) \+ (.+)\. Verify this combination manually\./, (m, lang) =>
+    `Brak skonfigurowanego sprawdzenia minimalnego wynagrodzenia dla ${translateReportLabel(m[1], lang)} + ${translateReportLabel(m[2], lang)}. Sprawdź tę kombinację ręcznie.`],
+  [/No minimum wage rule configured for workDate (.+)\./, (m) =>
+    `Nie skonfigurowano reguły minimalnego wynagrodzenia dla daty pracy ${m[1]}.`],
+  [/Both commission-only and self-scheduled conditions are set — hourly minimum wage exception may apply \((.+)\)\./, (m) =>
+    `Ustawiono oba warunki: tylko prowizja i samodzielny czas — możliwe jest wyłączenie minimalnej stawki godzinowej (${m[1]}).`],
+  [/Offered gross hourly rate \(([^)]+)\) is below ([0-9.]+) PLN\/h effective ([^ ]+) \((.+)\)\./, (m) =>
+    `Oferowana stawka brutto (${m[1]}) jest poniżej ${m[2]} zł/h obowiązującej od ${m[3]} (${m[4]}).`],
+  [/Lower bound \(([^)]+) PLN\/h\) is below ([0-9.]+) PLN\/h while upper bound \(([^)]+) PLN\/h\) meets it\. Confirm the actual contract rate\./, (m) =>
+    `Dolna granica (${m[1]} zł/h) jest poniżej ${m[2]} zł/h, a górna (${m[3]} zł/h) ją spełnia. Potwierdź rzeczywistą stawkę w umowie.`],
+  [/Offered gross monthly pay \(([^)]+) PLN\) is below prorated minimum ([0-9.]+) PLN for ([0-9.]+) FTE effective ([^ ]+) \((.+)\)\./, (m) =>
+    `Oferowane wynagrodzenie brutto (${m[1]} zł) jest poniżej proporcjonalnego minimum ${m[2]} zł dla ${m[3]} etatu obowiązującego od ${m[4]} (${m[5]}).`],
+  [/Lower bound \(([^)]+) PLN\) is below prorated minimum ([0-9.]+) PLN for ([0-9.]+) FTE\. Confirm actual salary\./, (m) =>
+    `Dolna granica (${m[1]} zł) jest poniżej proporcjonalnego minimum ${m[2]} zł dla ${m[3]} etatu. Potwierdź rzeczywiste wynagrodzenie.`],
+  [/Night work for minors \(<18\) on uop is generally prohibited \((.+)\)\. Confirm exact shift hours and any exceptions\./, (m) =>
+    `Praca w nocy osób poniżej 18 lat przy umowie o pracę jest co do zasady zakazana (${m[1]}). Potwierdź dokładne godziny i ewentualne wyjątki.`],
+  [/Night work cue found for age <18\. Labor Code art\. 203 KP applies strictly to uop, not automatically to (.+) — verify exact hours and contract nature\./, (m, lang) =>
+    `Wykryto wzmiankę o pracy nocnej dla osoby poniżej 18 lat. Art. 203 KP dotyczy ściśle umowy o pracę, nie automatycznie ${translateReportLabel(m[1], lang)} — zweryfikuj godziny i charakter umowy.`],
+  [/Offer is titled (.+) but mentions fixed schedule\/supervision\. Substance can outweigh contract title \((.+)\)\./, (m, lang) =>
+    `Ogłoszenie nazywa umowę ${translateReportLabel(m[1], lang)}, ale wspomina o stałym grafiku/nadzorze. Faktyczna organizacja pracy może przeważać nad nazwą umowy (${m[2]}).`],
+];
+
+export function translateReportLabel(value, lang = currentLang) {
+  if (lang !== 'pl' || typeof value !== 'string') return value;
+  return PL_REPORT_LABELS[value] ?? value;
+}
+
+export function translateReportText(value, lang = currentLang) {
+  if (lang !== 'pl' || typeof value !== 'string') return value;
+  if (PL_REPORT_TEXT.has(value)) return PL_REPORT_TEXT.get(value);
+  for (const [pattern, replacement] of PL_DYNAMIC_PATTERNS) {
+    const match = value.match(pattern);
+    if (match) return replacement(match, lang);
+  }
+  return value;
+}
+
+let currentLang = DEFAULT_LANG;
+
+export function getLang() {
+  return currentLang;
+}
+
+export function t(lang, key) {
+  if (key === undefined) {
+    key = lang;
+    lang = currentLang;
+  }
+  const dict = TRANSLATIONS[lang] || TRANSLATIONS[DEFAULT_LANG];
+  return dict[key] ?? TRANSLATIONS[DEFAULT_LANG][key] ?? key;
+}
+
+export function applyTranslations(root) {
+  const scope = root || (typeof document !== 'undefined' ? document : null);
+  if (!scope?.querySelectorAll) return;
+
+  scope.querySelectorAll('[data-lang-text]').forEach((node) => {
+    node.textContent = t(currentLang, node.dataset.langText);
+  });
+  scope.querySelectorAll('[data-lang-placeholder]').forEach((node) => {
+    node.placeholder = t(currentLang, node.dataset.langPlaceholder);
+  });
+  scope.querySelectorAll('[data-lang-aria]').forEach((node) => {
+    node.setAttribute('aria-label', t(currentLang, node.dataset.langAria));
+  });
+  scope.querySelectorAll('[data-lang-title]').forEach((node) => {
+    const value = t(currentLang, node.dataset.langTitle);
+    if (node.tagName === 'TITLE') node.textContent = value;
+    else node.title = value;
+  });
+  scope.querySelectorAll('[data-lang-content]').forEach((node) => {
+    node.setAttribute('content', t(currentLang, node.dataset.langContent));
+  });
+}
+
+export function setLang(lang) {
+  currentLang = lang === 'pl' ? 'pl' : 'en';
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = currentLang;
+    document.body.dataset.uiLang = currentLang;
+    applyTranslations();
+    document.dispatchEvent(new CustomEvent('termslint:language', {
+      detail: { lang: currentLang },
+    }));
+  }
+  return currentLang;
+}
