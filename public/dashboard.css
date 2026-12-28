@@ -1,0 +1,303 @@
+.module-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-3);
+  border-bottom: 2px solid var(--line-strong);
+}
+
+.module-tab {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.module-tab:hover,
+.module-tab:focus-visible {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.module-tab.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.module-tab--us.is-active {
+  border-color: var(--accent-dark);
+  background: var(--accent-dark);
+}
+
+.module-panel[hidden],
+.dashboard-result[hidden],
+.dashboard-link[hidden] {
+  display: none;
+}
+
+.dashboard-panel {
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.dashboard-panel--us {
+  border-top: 4px solid var(--accent);
+}
+
+.dashboard-panel-heading {
+  max-width: 850px;
+  margin-bottom: var(--space-5);
+}
+
+.dashboard-panel-heading h2 {
+  margin: var(--space-2) 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.dashboard-panel-heading p:not(.section-label) {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-soft);
+}
+
+.module-separation {
+  padding: var(--space-3);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink) !important;
+}
+
+.dashboard-form {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.dashboard-form label,
+.dashboard-result label {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dashboard-form input,
+.dashboard-form select,
+.dashboard-form textarea,
+.dashboard-result textarea,
+.dashboard-result pre {
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.dashboard-form textarea,
+.dashboard-result textarea,
+.dashboard-result pre {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.dashboard-result pre {
+  max-height: 520px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-4);
+}
+
+.dashboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.dashboard-status {
+  min-height: 1.5em;
+  margin: var(--space-4) 0 0;
+  color: var(--ink-soft);
+}
+
+.dashboard-status.is-error {
+  color: var(--flag-text);
+}
+
+.dashboard-status.is-success {
+  color: var(--ok-text);
+}
+
+.dashboard-result {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 2px solid var(--line);
+}
+
+.dashboard-result h3,
+.dashboard-result h4,
+.dashboard-result p {
+  margin: 0;
+}
+
+.dashboard-result ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.dashboard-result blockquote {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-soft);
+}
+
+.dashboard-link {
+  display: inline-block;
+  width: fit-content;
+  font-weight: 700;
+}
+
+.dashboard-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
+.dashboard-summary-item {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.dashboard-summary-item strong,
+.dashboard-summary-item span {
+  display: block;
+}
+
+.dashboard-summary-item span {
+  margin-top: var(--space-1);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.dashboard-flag {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.dashboard-flag--red_flag {
+  border-color: var(--flag-line);
+  background: var(--flag-bg);
+}
+
+.dashboard-flag--review {
+  border-color: var(--review-line);
+  background: var(--review-bg);
+}
+
+.dashboard-flag p {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 700px) {
+  .dashboard-panel,
+  .dashboard-form {
+    padding: var(--space-4);
+  }
+
+  .module-tabs {
+    margin-bottom: var(--space-5);
+  }
+
+  .module-tab {
+    flex: 1 1 45%;
+  }
+}
+
+/* crossing-plus.css lays out the original offer page as a 12-column grid.
+   Keep that layout inside the offer panel, but let the dashboard navigation
+   and the three new panels use the full page width. */
+body.has-dashboard .page {
+  display: block;
+  max-width: none;
+  padding: 0;
+}
+
+body.has-dashboard .module-tabs {
+  margin: 24px 32px 0;
+}
+
+body.has-dashboard .module-panel[data-module-panel="offer"]:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+body.has-dashboard .module-panel[data-module-panel="offer"] .workspace {
+  display: contents;
+}
+
+body.has-dashboard .module-panel[data-module-panel="offer"] .intro {
+  grid-column: 1 / 5;
+  grid-row: 1;
+}
+
+body.has-dashboard .module-panel[data-module-panel="offer"] .input-panel {
+  grid-column: 5 / 13;
+  grid-row: 1;
+}
+
+body.has-dashboard .module-panel[data-module-panel="offer"] .report-panel {
+  grid-column: 1 / 13;
+  grid-row: 2;
+}
+
+body.has-dashboard .dashboard-panel {
+  margin: 0 32px 32px;
+}
+
+@media (max-width: 800px) {
+  body.has-dashboard .module-panel[data-module-panel="offer"]:not([hidden]),
+  body.has-dashboard .module-panel[data-module-panel="offer"] .workspace {
+    display: block;
+  }
+
+  body.has-dashboard .module-tabs {
+    margin: 20px 20px 0;
+  }
+
+  body.has-dashboard .dashboard-panel {
+    margin: 0 20px 24px;
+  }
+}

@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./crossing-plus.css" />
     <link rel="stylesheet" href="./interactions.css" />
+    <link rel="stylesheet" href="./dashboard.css" />
     <style>
       .field-label-row {
         position: relative;
@@ -102,7 +103,7 @@
       }
     </style>
   </head>
-  <body class="app-clean" data-interactions="true" data-app-mode="clean">
+  <body class="app-clean has-dashboard" data-interactions="true" data-app-mode="clean">
     <header class="masthead">
       <div class="masthead-inner">
         <a class="brand" href="./index.html" aria-label="TermsLint — home" data-lang-aria="homeLabel">
@@ -117,6 +118,49 @@
     </header>
 
     <main class="page">
+      <nav class="module-tabs" role="tablist" aria-label="TermsLint modules">
+        <button
+          type="button"
+          id="tab-offer"
+          class="module-tab is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="module-offer"
+          data-module-tab="offer"
+        >Offer review / PL</button>
+        <button
+          type="button"
+          id="tab-url"
+          class="module-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="module-url"
+          data-module-tab="url"
+          tabindex="-1"
+        >Public URL / Firecrawl</button>
+        <button
+          type="button"
+          id="tab-scholarships"
+          class="module-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="module-scholarships"
+          data-module-tab="scholarships"
+          tabindex="-1"
+        >Scholarships / PL</button>
+        <button
+          type="button"
+          id="tab-college"
+          class="module-tab module-tab--us"
+          role="tab"
+          aria-selected="false"
+          aria-controls="module-college"
+          data-module-tab="college"
+          tabindex="-1"
+        >US College Comparison / GradBuddy</button>
+      </nav>
+
+      <div id="module-offer" class="module-panel" data-module-panel="offer" role="tabpanel" aria-labelledby="tab-offer">
       <section class="intro" aria-labelledby="page-title">
         <div>
           <p class="kicker" data-lang-text="kicker">Offer review / decision support</p>
@@ -371,6 +415,142 @@
           </div>
         </section>
       </div>
+      </div>
+
+      <section
+        id="module-url"
+        class="module-panel dashboard-panel"
+        data-module-panel="url"
+        role="tabpanel"
+        aria-labelledby="tab-url"
+        hidden
+      >
+        <div class="dashboard-panel-heading">
+          <p class="section-label">API integration / Firecrawl</p>
+          <h2>Public URL → readable text</h2>
+          <p>Paste a public web address. The server fetches it through Firecrawl; no API key is exposed in the browser.</p>
+        </div>
+        <form id="public-url-form" class="dashboard-form">
+          <label for="public-url">Paste public URL</label>
+          <input
+            id="public-url"
+            name="url"
+            type="url"
+            required
+            placeholder="https://example.com/scholarship-or-offer"
+            autocomplete="url"
+          />
+          <div class="dashboard-actions">
+            <button type="submit" class="btn btn-primary">Fetch public URL</button>
+            <button type="button" class="btn btn-secondary" data-open-module="scholarships">Paste text manually in Scholarships</button>
+          </div>
+        </form>
+        <p id="public-url-status" class="dashboard-status" aria-live="polite"></p>
+        <div id="public-url-result" class="dashboard-result" hidden>
+          <a id="public-url-source" class="dashboard-link" target="_blank" rel="noopener noreferrer" hidden>Open official source</a>
+          <label for="public-url-text">Fetched text</label>
+          <textarea id="public-url-text" rows="12" readonly></textarea>
+          <button type="button" id="use-url-text" class="btn btn-secondary">Use this text in Scholarships</button>
+        </div>
+      </section>
+
+      <section
+        id="module-scholarships"
+        class="module-panel dashboard-panel"
+        data-module-panel="scholarships"
+        role="tabpanel"
+        aria-labelledby="tab-scholarships"
+        hidden
+      >
+        <div class="dashboard-panel-heading">
+          <p class="section-label">C1 / deterministic rules · no AI</p>
+          <h2>Scholarships / Polish context</h2>
+          <p>Evaluates scholarship text locally in the browser. The Local PLN Simulation is an estimate and is separate from US college comparisons.</p>
+        </div>
+        <form id="scholarship-form" class="dashboard-form">
+          <label for="scholarship-text">Scholarship text</label>
+          <textarea id="scholarship-text" rows="10" required placeholder="Paste the scholarship regulations or announcement here..."></textarea>
+          <div class="dashboard-grid">
+            <label for="scholarship-today">Today (YYYY-MM-DD)
+              <input id="scholarship-today" type="date" required />
+            </label>
+            <label for="scholarship-age">Your age (optional)
+              <input id="scholarship-age" type="number" min="0" step="1" placeholder="e.g. 20" />
+            </label>
+            <label for="scholarship-gpa">Your GPA / average (optional)
+              <input id="scholarship-gpa" type="number" min="0" step="0.01" placeholder="e.g. 4.2" />
+            </label>
+            <label for="scholarship-education">Education status
+              <select id="scholarship-education">
+                <option value="unknown">Not selected</option>
+                <option value="high_school">High school / technical school student</option>
+                <option value="university_student">University student</option>
+                <option value="phd_or_postgrad">PhD / postgraduate studies</option>
+                <option value="gap_between_degrees">Break between degrees</option>
+                <option value="not_a_student">Not studying</option>
+              </select>
+            </label>
+            <label for="scholarship-months">PLN simulation months
+              <input id="scholarship-months" type="number" min="1" step="1" value="10" required />
+            </label>
+          </div>
+          <div class="dashboard-actions">
+            <button type="submit" class="btn btn-primary">Evaluate scholarship</button>
+          </div>
+        </form>
+        <p id="scholarship-status" class="dashboard-status" aria-live="polite"></p>
+        <div id="scholarship-result" class="dashboard-result" aria-live="polite" hidden></div>
+      </section>
+
+      <section
+        id="module-college"
+        class="module-panel dashboard-panel dashboard-panel--us"
+        data-module-panel="college"
+        role="tabpanel"
+        aria-labelledby="tab-college"
+        hidden
+      >
+        <div class="dashboard-panel-heading">
+          <p class="section-label">C2 / US College Comparison</p>
+          <h2>US College Comparison (GradBuddy API)</h2>
+          <p class="module-separation">Separate from Polish payroll and scholarships. This form sends only the GradBuddy person fields; it does not send scholarship or Polish pay data.</p>
+          <p>Synthetic demo values are prefilled. Replace them before using your own information.</p>
+        </div>
+        <form id="gradbuddy-form" class="dashboard-form">
+          <div class="dashboard-grid">
+            <label for="gb-college">College ID
+              <input id="gb-college" type="number" min="1" step="1" value="174066" required />
+            </label>
+            <label for="gb-major">Major
+              <input id="gb-major" type="text" value="Economics" required />
+            </label>
+            <label for="gb-degree-type">Degree type
+              <input id="gb-degree-type" type="text" value="bachelors" required />
+            </label>
+            <label for="gb-state">State
+              <input id="gb-state" type="text" value="MN" minlength="2" maxlength="2" required />
+            </label>
+            <label for="gb-family-income">Family income (USD)
+              <input id="gb-family-income" type="number" min="0" step="0.01" value="48000" required />
+            </label>
+            <label for="gb-parent-contribution">Parent contribution (USD)
+              <input id="gb-parent-contribution" type="number" min="0" step="0.01" value="2500" required />
+            </label>
+          </div>
+          <label for="gb-partner">Partner (optional)
+            <input id="gb-partner" type="text" maxlength="100" placeholder="Optional partner label" />
+          </label>
+          <div class="dashboard-actions">
+            <button type="submit" class="btn btn-primary">Get US college plan</button>
+          </div>
+        </form>
+        <p id="gradbuddy-status" class="dashboard-status" aria-live="polite"></p>
+        <div id="gradbuddy-result" class="dashboard-result" aria-live="polite" hidden>
+          <div id="gradbuddy-link" class="dashboard-link"></div>
+          <h3>GradBuddy response</h3>
+          <pre id="gradbuddy-json"></pre>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
@@ -380,5 +560,6 @@
 
     <script type="module" src="./app.js"></script>
     <script type="module" src="./interactions.js"></script>
+    <script type="module" src="./dashboard.js"></script>
   </body>
 </html>
