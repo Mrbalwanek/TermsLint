@@ -14,6 +14,89 @@
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./crossing-plus.css" />
     <link rel="stylesheet" href="./interactions.css" />
+    <style>
+      .field-label-row {
+        position: relative;
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: var(--space-1);
+      }
+
+      .field-label-row .field-label {
+        display: inline;
+        flex: 1 1 0;
+        min-width: 0;
+        margin-bottom: 0;
+      }
+
+      .field-help-button {
+        display: inline-grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 1px solid var(--line-strong);
+        border-radius: 50%;
+        background: var(--paper);
+        color: var(--ink-soft);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      .field-help-button:hover {
+        border-color: var(--accent);
+        color: var(--accent-dark);
+      }
+
+      .field-help-popup {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 50;
+        display: block;
+        width: min(320px, calc(100vw - 48px));
+        padding: 10px 12px;
+        border: 1px solid var(--line-strong);
+        background: var(--sheet);
+        color: var(--ink);
+        box-shadow: 0 6px 18px var(--line-strong);
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.45;
+      }
+
+      .field-help-popup[hidden] {
+        display: none;
+      }
+
+      .payout-unknown {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 6px;
+      }
+
+      .payout-unknown input {
+        margin: 0;
+      }
+
+      @media (max-width: 600px) {
+        .field-label-row {
+          flex-wrap: wrap;
+        }
+
+        .field-help-popup {
+          position: static;
+          width: 100%;
+          margin-top: 8px;
+          box-shadow: none;
+        }
+      }
+    </style>
   </head>
   <body class="app-clean" data-interactions="true" data-app-mode="clean">
     <header class="masthead">
@@ -63,7 +146,7 @@
 
             <div class="form-grid">
               <div class="field">
-                <label class="field-label" for="workDate" data-lang-text="workDateLabel">Planned work date</label>
+                <label class="field-label" for="workDate" data-lang-text="workDateLabel">Work start date</label>
                 <input id="workDate" class="control control-mono" type="date" value="2027-01-05" required />
               </div>
 
@@ -86,7 +169,7 @@
               </div>
 
               <div class="field">
-                <label class="field-label" for="isOwnEmployer" data-lang-text="ownEmployerLabel">Own uop employer / beneficiary?</label>
+                <label class="field-label" for="isOwnEmployer" data-lang-text="ownEmployerLabel">Is the contractor the same as your employer?</label>
                 <select id="isOwnEmployer" class="control">
                   <option value="null" data-lang-text="notProvided">Not provided</option>
                   <option value="false" data-lang-text="noOtherEntity">No — another entity</option>
@@ -103,11 +186,16 @@
                   <input id="dateOfBirth" class="control control-mono" type="date" />
                 </div>
                 <div class="field">
-                  <label class="field-label" for="payoutDate" data-lang-text="payoutDateLabel">Planned payout date</label>
+                  <label class="field-label" for="payoutDate" data-lang-text="payoutDateLabel">Expected payout date (if known)</label>
                   <input id="payoutDate" class="control control-mono" type="date" />
+                  <label class="field-hint payout-unknown" for="payoutDateUnknown">
+                    <input type="checkbox" id="payoutDateUnknown" />
+                    <span data-lang-text="payoutDateUnknown">I don't know</span>
+                  </label>
+                  <p class="field-hint" data-lang-text="payoutDateHint">Job ads usually do not include this date. Leave it blank or choose “I don't know”.</p>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="under26ForZus" data-lang-text="under26ZusLabel">Under 26 on the work date (ZUS)</label>
+                  <label class="field-label" for="under26ForZus" data-lang-text="under26ZusLabel">Under 26 on the work start date (ZUS)</label>
                   <select id="under26ForZus" class="control">
                     <option value="null" data-lang-text="notProvided">Not provided</option>
                     <option value="true" data-lang-text="yes">Yes</option>
@@ -115,7 +203,7 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="under26ForPit" data-lang-text="under26PitLabel">Under 26 on the payout date (PIT)</label>
+                  <label class="field-label" for="under26ForPit" data-lang-text="under26PitLabel">Under 26 on the expected payout date (PIT)</label>
                   <select id="under26ForPit" class="control">
                     <option value="null" data-lang-text="notProvided">Not provided</option>
                     <option value="true" data-lang-text="yes">Yes</option>
@@ -123,7 +211,7 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="annualLimit" data-lang-text="annualLimitLabel">Annual income within the PLN 85,528 limit?</label>
+                  <label class="field-label" for="annualLimit" data-lang-text="annualLimitLabel">Is your qualifying annual income within PLN 85,528?</label>
                   <select id="annualLimit" class="control">
                     <option value="null" data-lang-text="notProvided">Not provided</option>
                     <option value="true" data-lang-text="yes">Yes</option>
@@ -131,7 +219,7 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="smallContract" data-lang-text="smallContractLabel">Single contract up to PLN 200 gross?</label>
+                  <label class="field-label" for="smallContract" data-lang-text="smallContractLabel">Is this a single contract of PLN 200 gross or less?</label>
                   <select id="smallContract" class="control">
                     <option value="null" data-lang-text="notProvided">Not provided</option>
                     <option value="false" data-lang-text="no">No</option>
@@ -139,7 +227,7 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="nonEmployee" data-lang-text="nonEmployeeLabel">Contractor who is not an employee?</label>
+                  <label class="field-label" for="nonEmployee" data-lang-text="nonEmployeeLabel">Are you a contractor, not an employee?</label>
                   <select id="nonEmployee" class="control">
                     <option value="null" data-lang-text="notProvided">Not provided</option>
                     <option value="true" data-lang-text="yes">Yes</option>
@@ -147,7 +235,7 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="nonResident" data-lang-text="nonResidentLabel">Flat tax for a non-resident?</label>
+                  <label class="field-label" for="nonResident" data-lang-text="nonResidentLabel">Does flat-rate tax for non-residents apply?</label>
                   <select id="nonResident" class="control">
                     <option value="null" data-lang-text="notProvided">Not provided</option>
                     <option value="false" data-lang-text="no">No</option>
@@ -274,5 +362,5 @@
 
     <script type="module" src="./app.js"></script>
     <script type="module" src="./interactions.js"></script>
-  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a71080ff2c28275e',t:'MTc5ODQ2MDI2Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a71080ff2c28275e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+  </body>
 </html>

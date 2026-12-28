@@ -18,10 +18,10 @@ export const TRANSLATIONS = {
     rawTextLabel: 'Job offer text (Polish or English)',
     rawTextPlaceholder: 'Paste the job listing text here...',
     samplesLabel: 'Synthetic test examples:',
-    workDateLabel: 'Planned work date',
+    workDateLabel: 'Work start date',
     ageLabel: 'Age on work date',
     educationLabel: 'Education status',
-    ownEmployerLabel: 'Own uop employer / beneficiary?',
+    ownEmployerLabel: 'Is the contractor the same as your employer?',
     runCheck: 'Run check',
     clear: 'Clear',
     reportTitle: 'Lint Report',
@@ -60,13 +60,13 @@ export const TRANSLATIONS = {
     no: 'No',
     optionalBirthPit: 'Optional: date of birth and PIT Zero details',
     dateOfBirthLabel: 'Date of birth',
-    payoutDateLabel: 'Planned payout date',
-    under26ZusLabel: 'Under 26 on the work date (ZUS)',
-    under26PitLabel: 'Under 26 on the payout date (PIT)',
-    annualLimitLabel: 'Annual income within the PLN 85,528 limit?',
-    smallContractLabel: 'Single contract up to PLN 200 gross?',
-    nonEmployeeLabel: 'Contractor who is not an employee?',
-    nonResidentLabel: 'Flat tax for a non-resident?',
+    payoutDateLabel: 'Expected payout date (if known)',
+    under26ZusLabel: 'Under 26 on the work start date (ZUS)',
+    under26PitLabel: 'Under 26 on the expected payout date (PIT)',
+    annualLimitLabel: 'Is your qualifying annual income within PLN 85,528?',
+    smallContractLabel: 'Is this a single contract of PLN 200 gross or less?',
+    nonEmployeeLabel: 'Are you a contractor, not an employee?',
+    nonResidentLabel: 'Does flat-rate tax for non-residents apply?',
     manualOverrides: 'Manual corrections to parsed fields',
     overrideNote: 'An empty field means the parsed value. Enter null to explicitly clear the field.',
     contractTypeLabel: 'Contract type',
@@ -154,10 +154,10 @@ export const TRANSLATIONS = {
     rawTextLabel: 'Tekst ogłoszenia (polski lub angielski)',
     rawTextPlaceholder: 'Wklej tutaj treść ogłoszenia...',
     samplesLabel: 'Syntetyczne przykłady testowe:',
-    workDateLabel: 'Planowana data pracy',
+    workDateLabel: 'Data rozpoczęcia pracy',
     ageLabel: 'Wiek w dniu pracy',
     educationLabel: 'Status edukacji',
-    ownEmployerLabel: 'Własny pracodawca z etatu (art. 8 ust. 2a)?',
+    ownEmployerLabel: 'Czy zleceniodawca jest tym samym pracodawcą?',
     runCheck: 'Sprawdź ofertę',
     clear: 'Wyczyść',
     reportTitle: 'Raport',
@@ -196,13 +196,13 @@ export const TRANSLATIONS = {
     no: 'Nie',
     optionalBirthPit: 'Opcjonalnie: data urodzenia i szczegóły PIT Zero',
     dateOfBirthLabel: 'Data urodzenia',
-    payoutDateLabel: 'Planowana data wypłaty',
-    under26ZusLabel: 'Poniżej 26 lat na dzień pracy (ZUS)',
+    payoutDateLabel: 'Przewidywana data wypłaty (jeśli znasz)',
+    under26ZusLabel: 'Poniżej 26 lat na dzień rozpoczęcia pracy (ZUS)',
     under26PitLabel: 'Poniżej 26 lat na dzień wypłaty (PIT)',
-    annualLimitLabel: 'Roczny limit dochodu do 85 528 zł?',
-    smallContractLabel: 'Pojedyncza umowa do 200 zł brutto?',
-    nonEmployeeLabel: 'Wykonawca niebędący pracownikiem?',
-    nonResidentLabel: 'Podatek zryczałtowany dla nierezydenta?',
+    annualLimitLabel: 'Czy roczny dochód objęty ulgą mieści się w limicie 85 528 zł?',
+    smallContractLabel: 'Czy to pojedyncza umowa zlecenie do 200 zł brutto?',
+    nonEmployeeLabel: 'Czy jesteś wykonawcą, nie pracownikiem?',
+    nonResidentLabel: 'Czy dotyczy Cię podatek zryczałtowany dla nierezydenta?',
     manualOverrides: 'Ręczne poprawki pól sparsowanych',
     overrideNote: 'Puste pole oznacza wartość z tekstu. Wpisz null, aby jawnie wyczyścić pole.',
     contractTypeLabel: 'Typ umowy',
@@ -276,7 +276,6 @@ export const TRANSLATIONS = {
   },
 };
 
-// Additional UI labels used by the integrated report and comparison controls.
 Object.assign(TRANSLATIONS.en, {
   rulesAria: 'How the rules work',
   ageHint: 'Or enter your date of birth below.',
@@ -328,6 +327,41 @@ Object.assign(TRANSLATIONS.pl, {
   severityReview: 'Do weryfikacji',
   severityInfo: 'Info',
 });
+
+const FIELD_HELP_TRANSLATIONS = {
+  en: {
+    payoutDateUnknown: "I don't know",
+    payoutDateHint: "Job ads usually do not include this date. Leave it blank or choose “I don't know”.",
+    fieldHelpAria: 'Show an explanation for this field',
+    helpWorkDate: 'Choose the date you plan to start work. Minimum pay rates and age-related rules are checked for this date.',
+    helpOwnEmployer: 'Example: you have an employment contract with Company A. If this offer also comes from Company A, choose Yes. If it comes from Company B, choose No.',
+    helpPayoutDate: 'This is the date you expect to receive the money. Job ads usually do not include it. Leave it blank or choose “I don\'t know” if you do not know.',
+    helpUnder26Zus: 'Check whether you are under 26 on the work start date. This is used for the specific ZUS check.',
+    helpUnder26Pit: 'Check whether you are under 26 on the expected payout date. This is different from your age on the work start date.',
+    helpAnnualLimit: 'This concerns the annual income limit for the specific young worker relief (PIT Zero), not one payment. If you do not know your qualifying income, choose “Not provided”.',
+    helpSmallContract: 'This asks about one contract of up to PLN 200 gross, not your monthly salary. Special tax conditions apply; this is not a general tax exemption.',
+    helpNonEmployee: 'Choose Yes if you perform the work as a contractor rather than an employee. This is needed for the specific small-contract check.',
+    helpNonResident: 'Flat-rate tax and tax residency are special rules. “Non-resident” does not simply mean a foreign citizen. If you are unsure, choose “Not provided”.',
+  },
+  pl: {
+    payoutDateUnknown: 'Nie wiem',
+    payoutDateHint: 'Ogłoszenia zwykle nie podają tej daty. Zostaw pole puste lub wybierz „Nie wiem”.',
+    fieldHelpAria: 'Pokaż wyjaśnienie tego pola',
+    helpWorkDate: 'Wybierz dzień, od którego planujesz rozpocząć pracę. Na tej dacie sprawdzamy m.in. minimalne stawki i reguły wiekowe.',
+    helpOwnEmployer: 'Przykład: masz umowę o pracę w Firmie A. Jeśli ta oferta dotyczy również Firmy A, wybierz „Tak”. Jeśli dotyczy Firmy B, wybierz „Nie”.',
+    helpPayoutDate: 'To data, kiedy spodziewasz się otrzymać pieniądze. Ogłoszenia zwykle jej nie podają. Jeśli jej nie znasz, zostaw pole puste lub wybierz „Nie wiem”.',
+    helpUnder26Zus: 'Sprawdź, czy na dzień rozpoczęcia pracy masz poniżej 26 lat. To dane do konkretnego sprawdzenia ZUS.',
+    helpUnder26Pit: 'Sprawdź, czy na przewidywaną datę wypłaty masz poniżej 26 lat. To inne pytanie niż wiek na dzień rozpoczęcia pracy.',
+    helpAnnualLimit: 'Chodzi o roczny limit dochodu dla konkretnej ulgi dla młodych (PIT Zero), nie o jedną wypłatę. Jeśli nie znasz kwalifikującego się dochodu, wybierz „Nie podano”.',
+    helpSmallContract: 'To pytanie o jedną umowę do 200 zł brutto, nie o miesięczną pensję. Obowiązują szczególne warunki podatkowe; nie jest to ogólne zwolnienie z podatku.',
+    helpNonEmployee: 'Wybierz „Tak”, jeśli wykonujesz pracę jako wykonawca, a nie jako pracownik. To potrzebne do konkretnego sprawdzenia małej umowy.',
+    helpNonResident: 'Zryczałtowany podatek i rezydencja podatkowa to specjalne zasady. „Nierezydent” nie oznacza tylko obcokrajowca. Jeśli masz wątpliwości, wybierz „Nie podano”.',
+  },
+};
+
+for (const [lang, entries] of Object.entries(FIELD_HELP_TRANSLATIONS)) {
+  Object.assign(TRANSLATIONS[lang], entries);
+}
 
 // Engine messages are translated at the presentation layer. The engine and its
 // rules remain language-neutral, and flag.quote is never passed through here.
@@ -460,16 +494,16 @@ const PL_REPORT_LABELS = {
   selfScheduled: 'Samodzielny czas i miejsce',
   overriddenFields: 'Nadpisane pola',
   educationStatus: 'Status edukacji',
-  ageYearsOnWorkDate: 'Wiek na datę pracy',
-  workDate: 'Data pracy',
+  ageYearsOnWorkDate: 'Wiek na dzień rozpoczęcia pracy',
+  workDate: 'Data rozpoczęcia pracy',
   dateOfBirth: 'Data urodzenia',
-  payoutDate: 'Data wypłaty',
-  under26ForZus: 'Poniżej 26 lat (ZUS)',
-  under26ForPit: 'Poniżej 26 lat (PIT)',
-  annualQualifyingIncomeWithinLimit: 'Roczny limit dochodu',
-  singleContractUpTo200PLN: 'Pojedyncza umowa do 200 zł',
-  isOwnEmployerOrBeneficiary: 'Własny pracodawca / beneficjent',
-  isNonEmployeeContractor: 'Wykonawca niebędący pracownikiem',
+  payoutDate: 'Przewidywana data wypłaty',
+  under26ForZus: 'Poniżej 26 lat na dzień rozpoczęcia pracy (ZUS)',
+  under26ForPit: 'Poniżej 26 lat na dzień wypłaty (PIT)',
+  annualQualifyingIncomeWithinLimit: 'Roczny dochód objęty ulgą w limicie 85 528 zł',
+  singleContractUpTo200PLN: 'Pojedyncza umowa zlecenie do 200 zł brutto',
+  isOwnEmployerOrBeneficiary: 'Czy zleceniodawca jest tym samym pracodawcą?',
+  isNonEmployeeContractor: 'Wykonawca, nie pracownik',
   isNonResidentFlatTax: 'Podatek zryczałtowany dla nierezydenta',
 };
 
@@ -533,7 +567,7 @@ const PL_DYNAMIC_PATTERNS = [
     `Oferowane wynagrodzenie brutto (${m[1]} zł) jest poniżej proporcjonalnego minimum ${m[2]} zł dla ${m[3]} etatu obowiązującego od ${m[4]} (${m[5]}).`],
   [/Lower bound \(([^)]+) PLN\) is below prorated minimum ([0-9.]+) PLN for ([0-9.]+) FTE\. Confirm actual salary\./, (m) =>
     `Dolna granica (${m[1]} zł) jest poniżej proporcjonalnego minimum ${m[2]} zł dla ${m[3]} etatu. Potwierdź rzeczywiste wynagrodzenie.`],
-  [/Night work for minors \(<18\) on uop is generally prohibited \((.+)\)\. Confirm exact shift hours and any exceptions\./, (m) =>
+  [/Night work for minors \((<18)\) on uop is generally prohibited \((.+)\)\. Confirm exact shift hours and any exceptions\./, (m) =>
     `Praca w nocy osób poniżej 18 lat przy umowie o pracę jest co do zasady zakazana (${m[1]}). Potwierdź dokładne godziny i ewentualne wyjątki.`],
   [/Night work cue found for age <18\. Labor Code art\. 203 KP applies strictly to uop, not automatically to (.+) — verify exact hours and contract nature\./, (m, lang) =>
     `Wykryto wzmiankę o pracy nocnej dla osoby poniżej 18 lat. Art. 203 KP dotyczy ściśle umowy o pracę, nie automatycznie ${translateReportLabel(m[1], lang)} — zweryfikuj godziny i charakter umowy.`],

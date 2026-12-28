@@ -83,3 +83,27 @@ test('compareOffers returns factual rows without picking a winner', () => {
   assert.equal(diff.rows.find((r) => r.field === 'pay').b, '33–36 PLN (hourly, unknown)');
   assert.equal(diff.winner, undefined);
 });
+
+test('plain-language field help and payout unknown text are available in EN and PL', () => {
+  const helpKeys = [
+    'helpWorkDate',
+    'helpOwnEmployer',
+    'helpPayoutDate',
+    'helpUnder26Zus',
+    'helpUnder26Pit',
+    'helpAnnualLimit',
+    'helpSmallContract',
+    'helpNonEmployee',
+    'helpNonResident',
+  ];
+  for (const lang of ['en', 'pl']) {
+    assert.ok(TRANSLATIONS[lang].payoutDateUnknown);
+    assert.ok(TRANSLATIONS[lang].payoutDateHint);
+    for (const key of helpKeys) {
+      assert.ok(TRANSLATIONS[lang][key], `${lang}: missing ${key}`);
+    }
+  }
+  assert.equal(TRANSLATIONS.en.workDateLabel, 'Work start date');
+  assert.equal(TRANSLATIONS.pl.workDateLabel, 'Data rozpoczęcia pracy');
+  assert.equal(TRANSLATIONS.pl.payoutDateUnknown, 'Nie wiem');
+});

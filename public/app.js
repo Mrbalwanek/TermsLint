@@ -30,6 +30,18 @@ const SAMPLES = {
   },
 };
 
+const FIELD_HELP_FIELDS = {
+  workDate: 'helpWorkDate',
+  isOwnEmployer: 'helpOwnEmployer',
+  payoutDate: 'helpPayoutDate',
+  under26ForZus: 'helpUnder26Zus',
+  under26ForPit: 'helpUnder26Pit',
+  annualLimit: 'helpAnnualLimit',
+  smallContract: 'helpSmallContract',
+  nonEmployee: 'helpNonEmployee',
+  nonResident: 'helpNonResident',
+};
+
 let rulesData = null;
 let currentSourceMode = 'pasted';
 let currentResult = null;
@@ -240,7 +252,7 @@ function registerStaticTranslations() {
     }
   }
 
-  const summaries = document.querySelectorAll('.input-panel details summary');
+  const summaries = document.querySelectorAll('.input-panel > form > details.disclosure > summary');
   if (summaries[0]) summaries[0].dataset.langText = 'optionalBirthPit';
   if (summaries[1]) summaries[1].dataset.langText = 'manualOverrides';
   const rawText = document.getElementById('rawText');
@@ -260,6 +272,113 @@ function registerStaticTranslations() {
   if (edition) edition.dataset.langText = 'edition';
   const languageSwitch = document.getElementById('language-switch');
   if (languageSwitch) languageSwitch.dataset.langAria = 'languageLabel';
+}
+
+function initFieldHelp() {
+  for (const [fieldId, helpKey] of Object.entries(FIELD_HELP_FIELDS)) {
+    const control = document.getElementById(fieldId);
+    const label = document.querySelector(`label[for="${fieldId}"]`);
+    if (!control || !label || label.parentElement?.classList.contains('field-label-row')) continue;
+
+    const row = el('div', 'field-label-row');
+    label.replaceWith(row);
+    row.appendChild(label);
+
+    const button = el('button', 'field-help-button', '?');
+    button.type = 'button';
+    button.dataset.langAria = 'fieldHelpAria';
+    button.setAttribute('aria-controls', `field-help-${fieldId}`);
+    button.setAttribute('aria-expanded', 'false');
+
+    const popup = el('span', 'field-help-popup');
+    popup.id = `field-help-${fieldId}`;
+    popup.dataset.langText = helpKey;
+    popup.hidden = true;
+    popup.setAttribute('role', 'tooltip');
+
+    row.append(button, popup);
+    const describedBy = control.getAttribute('aria-describedby');
+    control.setAttribute('aria-describedby', [describedBy, popup.id].filter(Boolean).join(' '));
+    button.setAttribute('aria-describedby', popup.id);
+
+    let pinned = false;
+    let open = false;
+    const render = () => {
+      popup.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+    };
+    const show = () => {
+      open = true;
+      render();
+    };
+    const hide = () => {
+      if (!pinned && document.activeElement !== button) {
+        open = false;
+        render();
+      }
+    };
+
+    row.addEventListener('mouseenter', () => {
+      if (!pinned) show();
+    });
+    row.addEventListener('mouseleave', hide);
+    button.addEventListener('focus', () => {
+      if (!pinned) show();
+    });
+    button.addEventListener('blur', hide);
+    button.addEventListener('click', () => {
+      if (open && pinned) {
+        pinned = false;
+        open = false;
+      } else {
+        pinned = true;
+        open = true;
+      }
+      render();
+    });
+    row.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        pinned = false;
+        open = false;
+        render();
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (!row.contains(event.target)) {
+        pinned = false;
+        open = false;
+        render();
+      }
+    });
+  }
+}
+
+function initPayoutDateUnknown() {
+  const date = document.getElementById('payoutDate');
+  const unknown = document.getElementById('payoutDateUnknown');
+  if (!date || !unknown) return;
+
+  const sync = () => {
+    if (unknown.checked) {
+      date.value = '';
+      date.disabled = true;
+    } else {
+      date.disabled = false;
+    }
+  };
+
+  unknown.addEventListener('change', sync);
+  date.addEventListener('input', () => {
+    if (date.value) {
+      unknown.checked = false;
+      date.disabled = false;
+    }
+  });
+  form.addEventListener('reset', () => {
+    unknown.checked = false;
+    date.disabled = false;
+  });
+  sync();
 }
 
 function syncLanguageButtons() {
@@ -758,4 +877,6 @@ document.addEventListener('termslint:language', () => {
 });
 
 registerStaticTranslations();
+initFieldHelp();
+initPayoutDateUnknown();
 setLang(DEFAULT_LANG);
