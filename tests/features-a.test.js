@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_LANG,
+  TRANSLATIONS,
+  getLang,
+  translateReportText,
+} from '../public/languages.js';
+import { generateEmployerMessage } from '../public/messageTemplates.js';
+import { createOfferStorage, compareOffers } from '../public/compareStore.js';
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+test('languages has matching top-level keys and statusDescriptions in EN and PL', () => {
+  assert.deepEqual(Object.keys(TRANSLATIONS.en).sort(), Object.keys(TRANSLATIONS.pl).sort());
+  assert.deepEqual(
+    Object.keys(TRANSLATIONS.en.statusDescriptions).sort(),
+    Object.keys(TRANSLATIONS.pl.statusDescriptions).sort(),
+  );
+});
+
+test('EN is the default and source quotes are not translated', () => {
+  assert.equal(DEFAULT_LANG, 'en');
+  assert.equal(getLang(), 'en');
+  assert.equal(translateReportText('Night shift', 'pl'), 'Night shift');
+});
+
+test('employer message generator deduplicates flags and stays polite', () => {
+  const flags = [
+    { ruleId: 'MISSING_CONTRACT_TYPE' },
+    { ruleId: 'AMBIGUOUS_GROSS_NET' },
+    { ruleId: 'MISSING_CONTRACT_TYPE' },
+    { ruleId: 'UPFRONT_FEE_CLAUSE' },
+  ];
+  const pl = generateEmployerMessage(flags, 'pl');
+  assert.equal(pl.questions.length, 3);
+  assert.doesNotMatch(pl.text, /oszust|scam|nielegal/i);
+
+  const en = generateEmployerMessage(flags, 'en');
+  assert.equal(en.questions.length, 3);
+  assert.doesNotMatch(en.text, /fraud|scam|illegal/i);
+});
+
+test('employer message generator returns empty text when no relevant flags match', () => {
+  const empty = generateEmployerMessage([{ ruleId: 'DZIELO_NO_HOURLY_MIN' }], 'en');
+  assert.equal(empty.questions.length, 0);
+  assert.equal(empty.text, '');
+});
+
+test('employer message generator defaults to EN and covers unsupported combinations', () => {
+  const message = generateEmployerMessage([{ ruleId: 'UNSUPPORTED_CONTRACT_PAY_COMBINATION' }]);
+  assert.match(message.text, /^Hello/);
+  assert.doesNotMatch(message.text, /fraud|scam|illegal/i);
+});
+
+test('offer storage does nothing when saveEnabled is false and clears cleanly when true', () => {
+  const storage = createOfferStorage(memoryStorage());
+  const sample = { id: '1', label: 'Cafe', status: 'needs_review', contractType: 'zlecenie', payType: 'hourly', payMin: 31.4, payMax: 31.4, grossNetExplicit: 'gross', redFlagCount: 0, reviewFlagCount: 1, zusStatus: 'exempt_if_conditions_met', pitStatus: 'exempt_if_conditions_met' };
+
+  const disabled = storage.saveOffer(sample, false);
+  assert.equal(disabled.saved, false);
+  assert.equal(disabled.items.length, 0);
+
+  const enabled = storage.saveOffer(sample, true);
+  assert.equal(enabled.saved, true);
+  assert.equal(enabled.items.length, 1);
+
+  assert.equal(storage.clearAll().length, 0);
+  assert.equal(storage.loadAll().length, 0);
+});
+
+test('compareOffers returns factual rows without picking a winner', () => {
+  const a = { status: 'red_flags', contractType: 'zlecenie', payType: 'hourly', payMin: 30, payMax: 30, grossNetExplicit: 'gross', redFlagCount: 1, reviewFlagCount: 0, zusStatus: 'exempt_if_conditions_met', pitStatus: 'exempt_if_conditions_met' };
+  const b = { status: 'needs_review', contractType: 'zlecenie', payType: 'hourly', payMin: 33, payMax: 36, grossNetExplicit: 'unknown', redFlagCount: 0, reviewFlagCount: 1, zusStatus: 'unknown', pitStatus: 'unknown' };
+  const diff = compareOffers(a, b);
+  assert.equal(diff.rows.find((r) => r.field === 'pay').b, '33–36 PLN (hourly, unknown)');
+  assert.equal(diff.winner, undefined);
+});
