@@ -5,32 +5,90 @@ import { createAppServer } from '../server.js';
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('dashboard exposes offer, public URL, scholarships, and separate US college tabs', () => {
+test('dashboard exposes three simple tabs and hides technical board controls', () => {
   const html = read('../public/index.html');
+  assert.equal((html.match(/data-module-tab=/g) || []).length, 3);
+  assert.equal((html.match(/class="source-guide"/g) || []).length, 2);
+  assert.equal((html.match(/class="source-card/g) || []).length, 6);
+  assert.equal((html.match(/data-source-option/g) || []).length, 6);
+  assert.equal((html.match(/data-source-panel=/g) || []).length, 6);
+  assert.equal((html.match(/class="source-options source-stepper"/g) || []).length, 2);
+  assert.equal((html.match(/source-step-title/g) || []).length, 6);
   for (const marker of [
     'data-module-tab="offer"',
-    'data-module-tab="url"',
     'data-module-tab="scholarships"',
     'data-module-tab="college"',
+    'Job Offers',
+    'Scholarships',
+    'US College Plan',
+    'Choose one source',
+    'data-source-picker="offer"',
+    'data-source-picker="scholarships"',
+    'data-source-panel="search"',
+    'data-source-panel="link"',
+    'data-source-panel="text"',
+    'sourceStepSearch',
+    'sourceStepLink',
+    'sourceStepText',
     'id="public-url-form"',
+    'id="offer-search-form"',
+    'id="offer-search-results"',
+    'id="scholarship-url-form"',
+    'id="scholarship-search-form"',
+    'id="scholarship-search-results"',
     'id="scholarship-form"',
     'id="gradbuddy-form"',
-    'US College Comparison (GradBuddy API)',
-    'Local PLN Simulation',
+    'Augsburg University',
+    'Carleton College',
+    'Macalester College',
+    'University of Minnesota–Twin Cities',
   ]) {
     assert.ok(html.includes(marker), marker);
   }
-  assert.ok(html.includes('Separate from Polish payroll and scholarships.'));
+  for (const removed of [
+    'data-module-tab="url"',
+    'C1 / deterministic rules',
+    'C2 / US College Comparison',
+    'API integration / Firecrawl',
+    'Partner (optional)',
+    'Technical details (optional)',
+    'GradBuddy response',
+    'id="gb-partner"',
+  ]) {
+    assert.equal(html.includes(removed), false, removed);
+  }
+  const interactions = read('../public/interactions.js');
+  assert.ok(interactions.includes('decision-board-details'));
+  assert.ok(interactions.includes('boardDetailsTitle'));
+  assert.ok(interactions.includes("setSourceMethod('offer', 'text')"));
 });
 
 test('dashboard uses safe rendering, deterministic scholarships, and separate API routes', () => {
   const js = read('../public/dashboard.js');
   assert.ok(js.includes("from '../src/scholarshipEngine.js'"));
   assert.ok(js.includes("fetch('/api/fetch-url'"));
+  assert.ok(js.includes("fetch('/api/search-web'"));
   assert.ok(js.includes("fetch('/api/gradbuddy-plan'"));
+  assert.ok(js.includes('Load & check'));
+  assert.ok(js.includes("sourceMode: 'live'"));
+  assert.ok(js.includes('termslint:source'));
   assert.ok(js.includes("parsed.protocol === 'https:'"));
+  assert.ok(js.includes('requestPublicUrl'));
   assert.ok(js.includes('textContent'));
   assert.equal(js.includes('innerHTML'), false);
+  assert.equal(js.includes('gb-partner'), false);
+  assert.equal(js.includes('payload.partner'), false);
+  assert.equal(js.includes('deterministic parser'), false);
+  assert.equal(js.includes('(HTTPS)'), false);
+  const appJs = read('../public/app.js');
+  assert.ok(appJs.includes("document.addEventListener('termslint:source'"));
+  assert.ok(appJs.includes('sourceUrl: currentSourceUrl'));
+  assert.ok(appJs.includes('fetchedAt: currentFetchedAt'));
+  assert.ok(appJs.includes("setSourceMethod('offer', 'text')"));
+  const sourcePicker = read('../public/sourcePicker.js');
+  assert.ok(sourcePicker.includes('export function setSourceMethod'));
+  assert.ok(sourcePicker.includes('export function initSourcePickers'));
+  assert.ok(sourcePicker.includes('panel.hidden = panel.dataset.sourcePanel !== method'));
   for (const field of ['college', 'major', 'degree_type', 'state', 'family_income', 'parent_contribution']) {
     assert.ok(js.includes(field), field);
   }
@@ -49,6 +107,7 @@ test('static server serves the browser dashboard and scholarship engine', async 
       '/public/index.html',
       '/public/dashboard.js',
       '/public/dashboard.css',
+      '/public/sourcePicker.js',
       '/src/scholarshipEngine.js',
     ]) {
       const response = await fetch(`${baseUrl}${pathname}`);

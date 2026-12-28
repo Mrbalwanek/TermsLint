@@ -10,6 +10,7 @@ import {
 } from './languages.js';
 import { generateEmployerMessage } from './messageTemplates.js';
 import { compareOffers, createOfferStorage } from './compareStore.js';
+import { setSourceMethod } from './sourcePicker.js';
 
 const SAMPLES = {
   rate2026: {
@@ -44,6 +45,8 @@ const FIELD_HELP_FIELDS = {
 
 let rulesData = null;
 let currentSourceMode = 'pasted';
+let currentSourceUrl = null;
+let currentFetchedAt = null;
 let currentResult = null;
 let saveEnabled = false;
 let savedOffers = [];
@@ -856,26 +859,46 @@ function renderCurrent() {
 
 rawTextEl.addEventListener('input', () => {
   currentSourceMode = 'pasted';
+  currentSourceUrl = null;
+  currentFetchedAt = null;
+  sourceModeLabel.textContent = tr('sourcePasted');
+});
+
+document.addEventListener('termslint:source', (event) => {
+  const source = event.detail;
+  if (!source || typeof source !== 'object') return;
+  currentSourceMode = source.sourceMode === 'live' ? 'live' : 'pasted';
+  currentSourceUrl = typeof source.sourceUrl === 'string' ? source.sourceUrl : null;
+  currentFetchedAt = typeof source.fetchedAt === 'string' ? source.fetchedAt : null;
+  sourceModeLabel.textContent = currentSourceMode === 'live'
+    ? tr('sourceLive')
+    : tr('sourcePasted');
 });
 
 document.querySelectorAll('[data-sample]').forEach((button) => {
   button.addEventListener('click', () => {
     const sample = SAMPLES[button.dataset.sample];
     if (!sample) return;
+    setSourceMethod('offer', 'text');
     rawTextEl.value = sample.text;
     const period = document.getElementById('workStartPeriod');
     if (period) period.value = 'exact';
     document.getElementById('workDate').value = sample.workDate;
     syncWorkDatePeriod();
     currentSourceMode = 'synthetic';
+    currentSourceUrl = null;
+    currentFetchedAt = null;
     sourceModeLabel.textContent = tr('sourceSampleLoaded');
   });
 });
 
 document.getElementById('clear-btn').addEventListener('click', () => {
   form.reset();
+  setSourceMethod('offer', 'text');
   syncWorkDatePeriod();
   currentSourceMode = 'pasted';
+  currentSourceUrl = null;
+  currentFetchedAt = null;
   currentResult = null;
   comparison = null;
   comparisonError = '';
@@ -893,8 +916,8 @@ form.addEventListener('submit', async (event) => {
     const input = {
       rawText: rawTextEl.value,
       sourceMode: currentSourceMode,
-      sourceUrl: null,
-      fetchedAt: null,
+      sourceUrl: currentSourceUrl,
+      fetchedAt: currentFetchedAt,
       context: {
         workDateMode,
         // Relative and unknown choices deliberately have no workDate value.

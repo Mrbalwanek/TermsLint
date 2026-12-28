@@ -1,4 +1,5 @@
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
+import { initSourcePickers, setSourceMethod } from './sourcePicker.js';
 
 const byId = (id) => document.getElementById(id);
 
@@ -54,8 +55,137 @@ async function readJson(response) {
   }
 }
 
+async function requestPublicUrl(url) {
+  const response = await fetch('/api/fetch-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  const data = await readJson(response);
+  if (!response.ok || !data?.ok) {
+    throw new Error(data?.error || `Could not fetch the public link (${response.status}).`);
+  }
+  if (typeof data.rawText !== 'string' || !data.rawText.trim()) {
+    throw new Error('The page returned no readable text. Paste it manually instead.');
+  }
+  return data;
+}
+
+async function requestWebSearch(query) {
+  const response = await fetch('/api/search-web', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  const data = await readJson(response);
+  if (!response.ok || !data?.ok) {
+    throw new Error(data?.error || `Could not search the web (${response.status}).`);
+  }
+  if (!Array.isArray(data.results)) {
+    throw new Error('The search returned an invalid response.');
+  }
+
+  const seenUrls = new Set();
+  const results = [];
+  for (const result of data.results) {
+    if (!result || typeof result.url !== 'string') continue;
+    const url = result.url.trim();
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
+    } catch {
+      continue;
+    }
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    results.push({
+      title: typeof result.title === 'string' && result.title.trim()
+        ? result.title.trim()
+        : url,
+      url,
+      description: typeof result.description === 'string' ? result.description : '',
+    });
+  }
+  return results;
+}
+
+function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMessage }) {
+  const form = byId(formId);
+  const queryInput = byId(queryId);
+  const status = byId(statusId);
+  const resultsContainer = byId(resultsId);
+  if (!form || !queryInput || !status || !resultsContainer) return;
+  const submit = form.querySelector('button[type="submit"]');
+
+  function renderResults(results) {
+    clear(resultsContainer);
+    if (results.length === 0) {
+      resultsContainer.appendChild(make('p', null, 'No safe results found.'));
+      resultsContainer.hidden = false;
+      return;
+    }
+
+    const list = make('ul', 'dashboard-search-list');
+    for (const result of results) {
+      const item = make('li', 'dashboard-search-result');
+      const titleLink = makeHttpsLink(result.url, result.title);
+      item.appendChild(titleLink || make('strong', null, result.title));
+      if (result.description) item.appendChild(make('p', null, result.description));
+
+      const loadButton = make('button', 'btn btn-secondary', 'Load & check');
+      loadButton.type = 'button';
+      loadButton.addEventListener('click', async () => {
+        loadButton.disabled = true;
+        setStatus(status, 'Loading the selected result…');
+        try {
+          const data = await requestPublicUrl(result.url);
+          await onLoad(result, data);
+          setStatus(status, loadedMessage, 'success');
+        } catch (error) {
+          setStatus(status, error.message || 'Could not load the selected result.', 'error');
+        } finally {
+          loadButton.disabled = false;
+        }
+      });
+      item.appendChild(loadButton);
+      list.appendChild(item);
+    }
+    resultsContainer.appendChild(list);
+    resultsContainer.hidden = false;
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const query = queryInput.value.trim();
+    if (!query) {
+      setStatus(status, 'Enter a search query.', 'error');
+      return;
+    }
+
+    submit.disabled = true;
+    resultsContainer.hidden = true;
+    clear(resultsContainer);
+    setStatus(status, 'Searching the web…');
+    try {
+      const results = await requestWebSearch(query);
+      renderResults(results);
+      setStatus(
+        status,
+        results.length
+          ? `${results.length} result(s). Choose Load & check.`
+          : 'No safe results found.',
+        results.length ? 'success' : '',
+      );
+    } catch (error) {
+      setStatus(status, error.message || 'Could not search the web.', 'error');
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
 // Module tabs keep the original offer-review app intact while exposing the
-// other deterministic/API modules in the same browser page.
+// other modules in the same browser page.
 const tabs = Array.from(document.querySelectorAll('[data-module-tab]'));
 const panels = Array.from(document.querySelectorAll('[data-module-panel]'));
 
@@ -103,10 +233,31 @@ const publicUrlStatus = byId('public-url-status');
 const publicUrlResult = byId('public-url-result');
 const publicUrlText = byId('public-url-text');
 const publicUrlSource = byId('public-url-source');
+const useOfferText = byId('use-offer-text');
 const useUrlText = byId('use-url-text');
 const scholarshipText = byId('scholarship-text');
 const scholarshipStatus = byId('scholarship-status');
 const scholarshipResult = byId('scholarship-result');
+
+function loadOfferText(text, source) {
+  setSourceMethod('offer', 'text');
+  const offerText = byId('rawText');
+  offerText.value = text;
+  offerText.dispatchEvent(new Event('input', { bubbles: true }));
+  document.dispatchEvent(new CustomEvent('termslint:source', { detail: source }));
+  activateModule('offer');
+  offerText.focus();
+}
+
+function loadScholarshipText(text, source) {
+  setSourceMethod('scholarships', 'text');
+  scholarshipText.value = text;
+  scholarshipText.dispatchEvent(new Event('input', { bubbles: true }));
+  scholarshipSource = { ...source };
+  scholarshipResult.hidden = true;
+  activateModule('scholarships');
+  scholarshipText.focus();
+}
 
 scholarshipText.addEventListener('input', () => {
   scholarshipSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
@@ -120,18 +271,7 @@ publicUrlForm.addEventListener('submit', async (event) => {
   setStatus(publicUrlStatus, 'Fetching the public page through the server…');
 
   try {
-    const response = await fetch('/api/fetch-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ url: byId('public-url').value.trim() }),
-    });
-    const data = await readJson(response);
-    if (!response.ok || !data?.ok) {
-      throw new Error(data?.error || `Firecrawl request failed (${response.status}).`);
-    }
-    if (typeof data.rawText !== 'string' || !data.rawText.trim()) {
-      throw new Error('The page returned no readable text. Paste it manually in Scholarships.');
-    }
+    const data = await requestPublicUrl(byId('public-url').value.trim());
 
     fetchedText = data.rawText;
     fetchedSource = {
@@ -148,6 +288,7 @@ publicUrlForm.addEventListener('submit', async (event) => {
       publicUrlSource.removeAttribute('href');
       publicUrlSource.hidden = true;
     }
+    useOfferText.disabled = false;
     useUrlText.disabled = false;
     publicUrlResult.hidden = false;
     setStatus(publicUrlStatus, 'Text fetched. Copy it or send it to the Scholarships tab.', 'success');
@@ -155,6 +296,7 @@ publicUrlForm.addEventListener('submit', async (event) => {
     fetchedText = '';
     fetchedSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
     publicUrlText.value = '';
+    useOfferText.disabled = true;
     useUrlText.disabled = true;
     publicUrlResult.hidden = true;
     setStatus(publicUrlStatus, error.message || 'Could not fetch the public URL.', 'error');
@@ -163,14 +305,42 @@ publicUrlForm.addEventListener('submit', async (event) => {
   }
 });
 
+useOfferText.disabled = true;
 useUrlText.disabled = true;
+useOfferText.addEventListener('click', () => {
+  if (!fetchedText) return;
+  loadOfferText(fetchedText, fetchedSource);
+  setStatus(publicUrlStatus, 'Text loaded into Job Offers. Click Run check to review it.', 'success');
+});
 useUrlText.addEventListener('click', () => {
   if (!fetchedText) return;
-  scholarshipText.value = fetchedText;
-  scholarshipSource = { ...fetchedSource };
-  activateModule('scholarships');
+  loadScholarshipText(fetchedText, fetchedSource);
   setStatus(scholarshipStatus, 'Fetched text loaded into Scholarships. Add your context and evaluate.', 'success');
-  scholarshipText.focus();
+});
+
+const scholarshipUrlForm = byId('scholarship-url-form');
+scholarshipUrlForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = scholarshipUrlForm.querySelector('button[type="submit"]');
+  const status = byId('scholarship-url-status');
+  submit.disabled = true;
+  setStatus(status, 'Fetching the public link…');
+  try {
+    const data = await requestPublicUrl(byId('scholarship-url').value.trim());
+    fetchedText = data.rawText;
+    fetchedSource = {
+      sourceMode: data.sourceMode || 'live',
+      sourceUrl: data.sourceUrl || null,
+      fetchedAt: data.fetchedAt || null,
+    };
+    loadScholarshipText(fetchedText, fetchedSource);
+    setStatus(status, 'Link fetched and loaded into Scholarships.', 'success');
+    setStatus(scholarshipStatus, 'Add your context and evaluate the scholarship.', 'success');
+  } catch (error) {
+    setStatus(status, error.message || 'Could not fetch the public link.', 'error');
+  } finally {
+    submit.disabled = false;
+  }
 });
 
 function renderScholarshipErrors(errors) {
@@ -223,7 +393,7 @@ function renderScholarship(result) {
   }
 
   const details = make('details');
-  details.appendChild(make('summary', null, 'Parsed evidence (deterministic parser)'));
+  details.appendChild(make('summary', null, 'Evidence from the text'));
   details.appendChild(make('pre', null, JSON.stringify(result.parsed, null, 2)));
   scholarshipResult.appendChild(details);
 
@@ -232,7 +402,7 @@ function renderScholarship(result) {
     for (const note of result.notes) notes.appendChild(make('li', null, note));
     scholarshipResult.appendChild(notes);
   }
-  const sourceLink = makeHttpsLink(result.sourceUrl, 'Open source (HTTPS)');
+  const sourceLink = makeHttpsLink(result.sourceUrl, 'Open official source');
   if (sourceLink) scholarshipResult.appendChild(sourceLink);
 
   scholarshipResult.hidden = false;
@@ -281,16 +451,62 @@ byId('scholarship-form').addEventListener('submit', (event) => {
 const gradbuddyForm = byId('gradbuddy-form');
 const gradbuddyStatus = byId('gradbuddy-status');
 const gradbuddyResult = byId('gradbuddy-result');
+const collegePreset = byId('gb-college-preset');
+
+collegePreset.addEventListener('change', () => {
+  if (collegePreset.value === 'custom') {
+    byId('gb-college').focus();
+    return;
+  }
+  byId('gb-college').value = collegePreset.value;
+});
+byId('gb-college').addEventListener('input', () => {
+  collegePreset.value = 'custom';
+});
 
 function renderGradbuddy(data) {
   const linkContainer = byId('gradbuddy-link');
   clear(linkContainer);
-  const link = makeHttpsLink(data.link?.url, 'Open GradBuddy plan (HTTPS)');
+  const link = makeHttpsLink(data.link?.url, 'Open US college plan');
   if (link) linkContainer.appendChild(link);
-  else linkContainer.appendChild(make('p', null, 'GradBuddy returned no safe HTTPS link.'));
+  else linkContainer.appendChild(make('p', null, 'No safe HTTPS link was returned.'));
 
-  const title = gradbuddyResult.querySelector('h3');
-  title.textContent = `GradBuddy response${data.outcome?.kind ? ` · ${data.outcome.kind}` : ''}`;
+  const summary = byId('gradbuddy-summary');
+  clear(summary);
+  const explanation = data.explanation;
+  const fallbackTitle = data.outcome?.kind === 'no-plan'
+    ? 'No matching plan found'
+    : 'Your US college plan is ready';
+  byId('gradbuddy-title').textContent = explanation?.title || fallbackTitle;
+  if (explanation?.lead) summary.appendChild(make('p', null, explanation.lead));
+
+  const formatUsd = (value) => new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 2,
+  }).format(value);
+  const summaryItems = [];
+  if (Number.isFinite(data.result?.total_borrowed)) {
+    summaryItems.push(['Estimated total borrowed', formatUsd(data.result.total_borrowed)]);
+  }
+  if (Number.isFinite(data.headline?.monthly_payment)) {
+    summaryItems.push(['Suggested monthly payment', formatUsd(data.headline.monthly_payment)]);
+  }
+  for (const [label, value] of summaryItems) {
+    const item = make('div', 'dashboard-summary-item');
+    item.appendChild(make('strong', null, label));
+    item.appendChild(make('span', null, value));
+    summary.appendChild(item);
+  }
+  if (Array.isArray(explanation?.details) && explanation.details.length) {
+    const details = make('ul');
+    for (const detail of explanation.details) details.appendChild(make('li', null, detail));
+    summary.appendChild(details);
+  }
+  if (!summary.childElementCount) {
+    summary.appendChild(make('p', null, 'Review the plan and open the official link.'));
+  }
+
   byId('gradbuddy-json').textContent = JSON.stringify(data, null, 2);
   gradbuddyResult.hidden = false;
 }
@@ -326,8 +542,6 @@ gradbuddyForm.addEventListener('submit', async (event) => {
     if (!/^[A-Z]{2}$/.test(person.state)) throw new Error('State must be a two-letter code.');
 
     const payload = { person };
-    const partner = byId('gb-partner').value.trim();
-    if (partner) payload.partner = partner;
 
     const response = await fetch('/api/gradbuddy-plan', {
       method: 'POST',
@@ -339,7 +553,7 @@ gradbuddyForm.addEventListener('submit', async (event) => {
       throw new Error(data?.error || `GradBuddy request failed (${response.status}).`);
     }
     renderGradbuddy(data);
-    setStatus(gradbuddyStatus, 'GradBuddy plan received. Review the result and the HTTPS link.', 'success');
+    setStatus(gradbuddyStatus, 'Your US college plan is ready. Review the result and the official link.', 'success');
   } catch (error) {
     gradbuddyResult.hidden = true;
     setStatus(gradbuddyStatus, error.message || 'Could not fetch a GradBuddy plan.', 'error');
@@ -348,5 +562,32 @@ gradbuddyForm.addEventListener('submit', async (event) => {
   }
 });
 
+setupWebSearch({
+  formId: 'offer-search-form',
+  queryId: 'offer-search-query',
+  statusId: 'offer-search-status',
+  resultsId: 'offer-search-results',
+  onLoad: (result, data) => loadOfferText(data.rawText, {
+    sourceMode: 'live',
+    sourceUrl: data.sourceUrl || result.url,
+    fetchedAt: data.fetchedAt || null,
+  }),
+  loadedMessage: 'Loaded. Click Run check to review the offer.',
+});
+
+setupWebSearch({
+  formId: 'scholarship-search-form',
+  queryId: 'scholarship-search-query',
+  statusId: 'scholarship-search-status',
+  resultsId: 'scholarship-search-results',
+  onLoad: (result, data) => loadScholarshipText(data.rawText, {
+    sourceMode: 'live',
+    sourceUrl: data.sourceUrl || result.url,
+    fetchedAt: data.fetchedAt || null,
+  }),
+  loadedMessage: 'Loaded. Add your context and evaluate the scholarship.',
+});
+
 byId('scholarship-today').value = localIsoDate();
+initSourcePickers();
 activateModule('offer');

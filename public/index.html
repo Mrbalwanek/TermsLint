@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="TermsLint — deterministic review of job offers in Poland. Decision support, not legal advice."
+      content="TermsLint — review job offers in Poland. Decision support, not legal advice."
       data-lang-content="metaDescription"
     />
-    <title data-lang-title="pageTitle">TermsLint — Offer to review</title>
+    <title data-lang-title="pageTitle">TermsLint — Job Offers</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
@@ -109,7 +109,7 @@
         <a class="brand" href="./index.html" aria-label="TermsLint — home" data-lang-aria="homeLabel">
           <span class="brand-name">TermsLint</span>
         </a>
-        <span class="edition" data-lang-text="edition">Offer review / PL</span>
+        <span class="edition" data-lang-text="edition">Job Offers / PL</span>
         <div id="language-switch" class="interaction-filters" role="group" aria-label="Language" data-lang-aria="languageLabel">
           <button type="button" class="interaction-filter" data-lang="en" aria-pressed="true">EN</button>
           <button type="button" class="interaction-filter" data-lang="pl" aria-pressed="false">PL</button>
@@ -127,17 +127,7 @@
           aria-selected="true"
           aria-controls="module-offer"
           data-module-tab="offer"
-        >Offer review / PL</button>
-        <button
-          type="button"
-          id="tab-url"
-          class="module-tab"
-          role="tab"
-          aria-selected="false"
-          aria-controls="module-url"
-          data-module-tab="url"
-          tabindex="-1"
-        >Public URL / Firecrawl</button>
+        >Job Offers</button>
         <button
           type="button"
           id="tab-scholarships"
@@ -147,7 +137,7 @@
           aria-controls="module-scholarships"
           data-module-tab="scholarships"
           tabindex="-1"
-        >Scholarships / PL</button>
+        >Scholarships</button>
         <button
           type="button"
           id="tab-college"
@@ -157,15 +147,15 @@
           aria-controls="module-college"
           data-module-tab="college"
           tabindex="-1"
-        >US College Comparison / GradBuddy</button>
+        >US College Plan</button>
       </nav>
 
       <div id="module-offer" class="module-panel" data-module-panel="offer" role="tabpanel" aria-labelledby="tab-offer">
       <section class="intro" aria-labelledby="page-title">
         <div>
-          <p class="kicker" data-lang-text="kicker">Offer review / decision support</p>
-          <h1 id="page-title" data-lang-text="pageHeading">Offer to review</h1>
-          <p class="lede" data-lang-text="introLede">Paste the offer text and enter your context. TermsLint will identify missing, ambiguous, and unclear items.</p>
+          <p class="kicker" data-lang-text="kicker">Job offers / decision support</p>
+          <h1 id="page-title" data-lang-text="pageHeading">Job Offers</h1>
+          <p class="lede" data-lang-text="introLede">Search the web, paste a public link, or enter offer text to review the terms.</p>
         </div>
         <aside class="intro-aside" aria-label="How the rules work" data-lang-aria="rulesAria">
           <p data-lang-text="rulesNote">Rules are explicit. Quotes come from your text, and unknown information is not guessed.</p>
@@ -176,21 +166,124 @@
         <section class="panel input-panel" aria-labelledby="input-heading">
           <div class="panel-heading">
             <div>
-              <h2 id="input-heading" data-lang-text="inputTitle">Offer Input</h2>
-              <p data-lang-text="inputSubtitle">Runs locally in browser. Nothing is uploaded.</p>
+              <h2 id="input-heading" data-lang-text="inputTitle">Job offer</h2>
+              <p data-lang-text="inputSubtitle">Choose web search, a public link, or paste offer text manually.</p>
             </div>
           </div>
 
-          <form id="offer-form" novalidate>
-            <div class="field">
-              <label class="field-label" for="rawText" data-lang-text="rawTextLabel">Job offer text (Polish or English)</label>
-              <textarea
-                id="rawText"
-                class="offer-textarea"
-                placeholder="Paste the job listing text here..."
-                data-lang-placeholder="rawTextPlaceholder"
-              ></textarea>
+          <div class="source-guide">
+            <h3 data-lang-text="sourceGuideTitle">Choose one source</h3>
+            <p data-lang-text="sourceGuideText">Select one method. Only the selected form will be shown.</p>
+          </div>
+
+          <div
+            class="source-options source-stepper"
+            role="radiogroup"
+            aria-label="Choose a source"
+            data-lang-aria="sourceGroupAria"
+            data-source-picker="offer"
+          >
+            <label class="source-option source-step is-selected" for="offer-source-search">
+              <input id="offer-source-search" type="radio" name="offer-source-method" value="search" data-source-option checked />
+              <span class="source-step-number" aria-hidden="true">1</span>
+              <span class="source-step-title" data-lang-text="sourceStepSearch">Search</span>
+            </label>
+            <label class="source-option source-step" for="offer-source-link">
+              <input id="offer-source-link" type="radio" name="offer-source-method" value="link" data-source-option />
+              <span class="source-step-number" aria-hidden="true">2</span>
+              <span class="source-step-title" data-lang-text="sourceStepLink">Link</span>
+            </label>
+            <label class="source-option source-step" for="offer-source-text">
+              <input id="offer-source-text" type="radio" name="offer-source-method" value="text" data-source-option />
+              <span class="source-step-number" aria-hidden="true">3</span>
+              <span class="source-step-title" data-lang-text="sourceStepText">Text</span>
+            </label>
+          </div>
+
+          <section
+            class="source-card"
+            data-source-panel="search"
+            data-source-module="offer"
+            aria-labelledby="offer-search-title"
+          >
+            <h3 id="offer-search-title" data-lang-text="sourceSearchTitle">Search the web</h3>
+            <p data-lang-text="offerSearchHint">Find an offer online and load its text.</p>
+            <form id="offer-search-form" class="dashboard-form dashboard-search-form" data-search-module="offer">
+              <label for="offer-search-query" data-lang-text="sourceSearchQueryLabel">Search query</label>
+              <div class="dashboard-search-controls">
+                <input
+                  id="offer-search-query"
+                  name="query"
+                  type="search"
+                  required
+                  maxlength="500"
+                  placeholder="e.g. umowa zlecenie student"
+                  autocomplete="off"
+                />
+                <button type="submit" class="btn btn-primary" data-lang-text="sourceSearchButton">Search</button>
+              </div>
+            </form>
+            <p id="offer-search-status" class="dashboard-status" aria-live="polite"></p>
+            <div id="offer-search-results" class="dashboard-search-results" aria-live="polite" hidden></div>
+          </section>
+
+          <section
+            class="source-card"
+            data-source-panel="link"
+            data-source-module="offer"
+            aria-labelledby="offer-url-title"
+            hidden
+          >
+            <h3 id="offer-url-title" data-lang-text="sourceLinkTitle">Paste a public link</h3>
+            <p data-lang-text="sourceLinkHint">Use the address of a page you already have.</p>
+            <div class="dashboard-link-details">
+              <form id="public-url-form" class="dashboard-form dashboard-link-form">
+                <label for="public-url" data-lang-text="sourcePublicUrlLabel">Public URL</label>
+                <input
+                  id="public-url"
+                  name="url"
+                  type="url"
+                  required
+                  placeholder="https://example.com/job-offer"
+                  autocomplete="url"
+                />
+                <div class="dashboard-actions">
+                  <button type="submit" class="btn btn-primary" data-lang-text="sourceFetchLink">Fetch link</button>
+                </div>
+              </form>
+              <p id="public-url-status" class="dashboard-status" aria-live="polite"></p>
+              <div id="public-url-result" class="dashboard-result" hidden>
+                <a id="public-url-source" class="dashboard-link" target="_blank" rel="noopener noreferrer" hidden>Open official source</a>
+                <label for="public-url-text">Fetched text</label>
+                <textarea id="public-url-text" rows="8" readonly></textarea>
+                <div class="dashboard-actions">
+                  <button type="button" id="use-offer-text" class="btn btn-secondary">Use in Job Offers</button>
+                  <button type="button" id="use-url-text" class="btn btn-secondary">Use in Scholarships</button>
+                </div>
+              </div>
             </div>
+          </section>
+
+          <form id="offer-form" novalidate>
+            <section
+              class="source-card source-card--text"
+              data-source-panel="text"
+              data-source-module="offer"
+              aria-labelledby="offer-text-title"
+              hidden
+            >
+              <h3 id="offer-text-title" data-lang-text="sourceTextTitle">Paste text manually</h3>
+              <p data-lang-text="offerTextHint">Paste the offer content directly below.</p>
+              <div class="field">
+                <label class="field-label" for="rawText" data-lang-text="rawTextLabel">Job offer text (Polish or English)</label>
+                <textarea
+                  id="rawText"
+                  class="offer-textarea"
+                  placeholder="Paste the job listing text here..."
+                  data-lang-placeholder="rawTextPlaceholder"
+                ></textarea>
+              </div>
+            </section>
 
             <div class="form-grid">
               <div class="field">
@@ -401,7 +494,7 @@
         <section class="panel report-panel" aria-labelledby="output-heading">
           <div class="panel-heading">
             <div>
-              <h2 id="output-heading" data-lang-text="reportTitle">Lint Report</h2>
+              <h2 id="output-heading" data-lang-text="reportTitle">Offer report</h2>
               <p id="source-mode-label" data-lang-text="sourceWaiting">Waiting for data</p>
             </div>
           </div>
@@ -418,43 +511,6 @@
       </div>
 
       <section
-        id="module-url"
-        class="module-panel dashboard-panel"
-        data-module-panel="url"
-        role="tabpanel"
-        aria-labelledby="tab-url"
-        hidden
-      >
-        <div class="dashboard-panel-heading">
-          <p class="section-label">API integration / Firecrawl</p>
-          <h2>Public URL → readable text</h2>
-          <p>Paste a public web address. The server fetches it through Firecrawl; no API key is exposed in the browser.</p>
-        </div>
-        <form id="public-url-form" class="dashboard-form">
-          <label for="public-url">Paste public URL</label>
-          <input
-            id="public-url"
-            name="url"
-            type="url"
-            required
-            placeholder="https://example.com/scholarship-or-offer"
-            autocomplete="url"
-          />
-          <div class="dashboard-actions">
-            <button type="submit" class="btn btn-primary">Fetch public URL</button>
-            <button type="button" class="btn btn-secondary" data-open-module="scholarships">Paste text manually in Scholarships</button>
-          </div>
-        </form>
-        <p id="public-url-status" class="dashboard-status" aria-live="polite"></p>
-        <div id="public-url-result" class="dashboard-result" hidden>
-          <a id="public-url-source" class="dashboard-link" target="_blank" rel="noopener noreferrer" hidden>Open official source</a>
-          <label for="public-url-text">Fetched text</label>
-          <textarea id="public-url-text" rows="12" readonly></textarea>
-          <button type="button" id="use-url-text" class="btn btn-secondary">Use this text in Scholarships</button>
-        </div>
-      </section>
-
-      <section
         id="module-scholarships"
         class="module-panel dashboard-panel"
         data-module-panel="scholarships"
@@ -463,13 +519,105 @@
         hidden
       >
         <div class="dashboard-panel-heading">
-          <p class="section-label">C1 / deterministic rules · no AI</p>
-          <h2>Scholarships / Polish context</h2>
-          <p>Evaluates scholarship text locally in the browser. The Local PLN Simulation is an estimate and is separate from US college comparisons.</p>
+          <h2>Scholarships</h2>
+          <p>Search, paste a public link, or enter the regulations. You’ll see the deadline, required documents and a separate Local PLN Simulation.</p>
         </div>
+        <div class="source-guide">
+          <h3 data-lang-text="sourceGuideTitle">Choose one source</h3>
+          <p data-lang-text="sourceGuideText">Select one method. Only the selected form will be shown.</p>
+        </div>
+
+        <div
+          class="source-options source-stepper"
+          role="radiogroup"
+          aria-label="Choose a source"
+          data-lang-aria="sourceGroupAria"
+          data-source-picker="scholarships"
+        >
+          <label class="source-option source-step is-selected" for="scholarship-source-search">
+            <input id="scholarship-source-search" type="radio" name="scholarship-source-method" value="search" data-source-option checked />
+            <span class="source-step-number" aria-hidden="true">1</span>
+            <span class="source-step-title" data-lang-text="sourceStepSearch">Search</span>
+          </label>
+          <label class="source-option source-step" for="scholarship-source-link">
+            <input id="scholarship-source-link" type="radio" name="scholarship-source-method" value="link" data-source-option />
+            <span class="source-step-number" aria-hidden="true">2</span>
+            <span class="source-step-title" data-lang-text="sourceStepLink">Link</span>
+          </label>
+          <label class="source-option source-step" for="scholarship-source-text">
+            <input id="scholarship-source-text" type="radio" name="scholarship-source-method" value="text" data-source-option />
+            <span class="source-step-number" aria-hidden="true">3</span>
+            <span class="source-step-title" data-lang-text="sourceStepText">Text</span>
+          </label>
+        </div>
+
+        <section
+          class="source-card"
+          data-source-panel="search"
+          data-source-module="scholarships"
+          aria-labelledby="scholarship-search-title"
+        >
+          <h3 id="scholarship-search-title" data-lang-text="sourceSearchTitle">Search the web</h3>
+          <p data-lang-text="scholarshipSearchHint">Find a scholarship online and load its text.</p>
+          <form id="scholarship-search-form" class="dashboard-form dashboard-search-form" data-search-module="scholarships">
+            <label for="scholarship-search-query" data-lang-text="sourceSearchQueryLabel">Search query</label>
+            <div class="dashboard-search-controls">
+              <input
+                id="scholarship-search-query"
+                name="query"
+                type="search"
+                required
+                maxlength="500"
+                placeholder="e.g. stypendium dla studentów 2027"
+                autocomplete="off"
+              />
+              <button type="submit" class="btn btn-primary" data-lang-text="sourceSearchButton">Search</button>
+            </div>
+          </form>
+          <p id="scholarship-search-status" class="dashboard-status" aria-live="polite"></p>
+          <div id="scholarship-search-results" class="dashboard-search-results" aria-live="polite" hidden></div>
+        </section>
+
+        <section
+          class="source-card"
+          data-source-panel="link"
+          data-source-module="scholarships"
+          aria-labelledby="scholarship-url-title"
+          hidden
+        >
+          <h3 id="scholarship-url-title" data-lang-text="sourceLinkTitle">Paste a public link</h3>
+          <p data-lang-text="sourceLinkHint">Use the address of a page you already have.</p>
+          <div class="dashboard-link-details">
+            <form id="scholarship-url-form" class="dashboard-form dashboard-link-form">
+              <label for="scholarship-url" data-lang-text="sourcePublicUrlLabel">Public URL</label>
+              <input
+                id="scholarship-url"
+                name="url"
+                type="url"
+                required
+                placeholder="https://example.com/scholarship"
+                autocomplete="url"
+              />
+              <div class="dashboard-actions">
+                <button type="submit" class="btn btn-primary" data-lang-text="sourceFetchLink">Fetch link</button>
+              </div>
+            </form>
+            <p id="scholarship-url-status" class="dashboard-status" aria-live="polite"></p>
+          </div>
+        </section>
         <form id="scholarship-form" class="dashboard-form">
-          <label for="scholarship-text">Scholarship text</label>
-          <textarea id="scholarship-text" rows="10" required placeholder="Paste the scholarship regulations or announcement here..."></textarea>
+          <section
+            class="source-card source-card--text"
+            data-source-panel="text"
+            data-source-module="scholarships"
+            aria-labelledby="scholarship-text-title"
+            hidden
+          >
+            <h3 id="scholarship-text-title" data-lang-text="sourceTextTitle">Paste text manually</h3>
+            <p data-lang-text="scholarshipTextHint">Paste the scholarship content directly below.</p>
+            <label for="scholarship-text" data-lang-text="scholarshipTextLabel">Scholarship text</label>
+            <textarea id="scholarship-text" rows="10" placeholder="Paste the scholarship regulations or announcement here..."></textarea>
+          </section>
           <div class="dashboard-grid">
             <label for="scholarship-today">Today (YYYY-MM-DD)
               <input id="scholarship-today" type="date" required />
@@ -511,15 +659,24 @@
         hidden
       >
         <div class="dashboard-panel-heading">
-          <p class="section-label">C2 / US College Comparison</p>
-          <h2>US College Comparison (GradBuddy API)</h2>
-          <p class="module-separation">Separate from Polish payroll and scholarships. This form sends only the GradBuddy person fields; it does not send scholarship or Polish pay data.</p>
-          <p>Synthetic demo values are prefilled. Replace them before using your own information.</p>
+          <h2>US College Plan</h2>
+          <p class="module-separation">A separate US college comparison with GradBuddy. It does not use Polish pay or scholarship data.</p>
+          <p>Choose an example university or enter your own details.</p>
         </div>
         <form id="gradbuddy-form" class="dashboard-form">
           <div class="dashboard-grid">
+            <label for="gb-college-preset" class="dashboard-field-wide">Example universities
+              <select id="gb-college-preset">
+                <option value="174066">University of Minnesota–Twin Cities — 174066</option>
+                <option value="173045">Augsburg University — 173045</option>
+                <option value="173258">Carleton College — 173258</option>
+                <option value="173902">Macalester College — 173902</option>
+                <option value="custom">Other university / custom ID</option>
+              </select>
+            </label>
             <label for="gb-college">College ID
               <input id="gb-college" type="number" min="1" step="1" value="174066" required />
+              <span class="field-hint">University identifier. Choose an example or enter your own ID.</span>
             </label>
             <label for="gb-major">Major
               <input id="gb-major" type="text" value="Economics" required />
@@ -537,18 +694,19 @@
               <input id="gb-parent-contribution" type="number" min="0" step="0.01" value="2500" required />
             </label>
           </div>
-          <label for="gb-partner">Partner (optional)
-            <input id="gb-partner" type="text" maxlength="100" placeholder="Optional partner label" />
-          </label>
           <div class="dashboard-actions">
             <button type="submit" class="btn btn-primary">Get US college plan</button>
           </div>
         </form>
         <p id="gradbuddy-status" class="dashboard-status" aria-live="polite"></p>
         <div id="gradbuddy-result" class="dashboard-result" aria-live="polite" hidden>
+          <h3 id="gradbuddy-title">Your US college plan</h3>
+          <div id="gradbuddy-summary" class="dashboard-summary"></div>
           <div id="gradbuddy-link" class="dashboard-link"></div>
-          <h3>GradBuddy response</h3>
-          <pre id="gradbuddy-json"></pre>
+          <details class="dashboard-technical-details">
+            <summary>Additional details</summary>
+            <pre id="gradbuddy-json"></pre>
+          </details>
         </div>
       </section>
     </main>

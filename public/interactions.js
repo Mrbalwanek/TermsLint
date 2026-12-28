@@ -1,3 +1,4 @@
+import { setSourceMethod } from './sourcePicker.js';
 import {
   getLang,
   t,
@@ -86,6 +87,9 @@ function initInteractions() {
   reportPanel.insertBefore(lens, resultsEl);
 
   const board = make('section', 'decision-board');
+  const boardDetails = make('details', 'decision-board-details');
+  const boardSummary = make('summary', null, tr('boardDetailsTitle'));
+  boardDetails.append(boardSummary, board);
   const boardHeader = make('div', 'board-header');
   const boardTitleBlock = make('div', 'board-title-block');
   const boardTitle = make('h3', 'board-title', tr('boardStagesTitle'));
@@ -131,7 +135,7 @@ function initInteractions() {
   }
 
   board.append(boardHeader, boardStatus, boardGrid);
-  reportPanel.appendChild(board);
+  reportPanel.appendChild(boardDetails);
 
   resetButton.addEventListener('click', () => {
     if (currentResult) renderBoard(currentResult);
@@ -205,6 +209,7 @@ function initInteractions() {
       lensBody.appendChild(make('mark', 'quote-lens-mark', quote));
       const end = index + quote.length;
       if (end < text.length) lensBody.appendChild(document.createTextNode(text.slice(end)));
+      setSourceMethod('offer', 'text');
       try {
         rawTextEl.focus({ preventScroll: true });
       } catch {
@@ -334,6 +339,7 @@ function initInteractions() {
     title.textContent = tr('boardTitle');
     lensTitle.textContent = tr('quoteContext');
     lensClose.textContent = tr('close');
+    boardSummary.textContent = tr('boardDetailsTitle');
     boardTitle.textContent = tr('boardStagesTitle');
     boardHelp.textContent = tr('boardHelp');
     resetButton.textContent = tr('resetBoard');

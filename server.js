@@ -12,6 +12,9 @@ const FETCH_TIMEOUT_MS = 15_000;
 const DNS_TIMEOUT_MS = 5_000;
 const GRADBUDDY_PLAN_URL = 'https://plan.gradbuddy.io/v1/plan';
 const MAX_GRADBUDDY_RESPONSE_CHARS = 1_000_000;
+const FIRECRAWL_SEARCH_URL = 'https://api.firecrawl.dev/v2/search';
+const SEARCH_QUERY_MAX_CHARS = 500;
+const SEARCH_RESULT_LIMIT = 5;
 
 const BLOCKED_LOGIN_HOSTS = ['facebook.com', 'fb.com', 'instagram.com', 'linkedin.com'];
 
@@ -133,6 +136,20 @@ export function validatePublicUrl(rawUrl) {
   }
 
   return { ok: true, url: parsed.toString() };
+}
+
+export function validateSearchQuery(rawQuery) {
+  if (typeof rawQuery !== 'string' || rawQuery.trim() === '') {
+    return { ok: false, error: 'Search query is required.' };
+  }
+  const query = rawQuery.trim();
+  if (query.length > SEARCH_QUERY_MAX_CHARS) {
+    return {
+      ok: false,
+      error: `Search query must be at most ${SEARCH_QUERY_MAX_CHARS} characters.`,
+    };
+  }
+  return { ok: true, query };
 }
 
 export async function assertPublicUrlResolvesPublic(
@@ -318,6 +335,31 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function normalizeSearchResults(payload) {
+  const webResults = payload?.data?.web;
+  if (!Array.isArray(webResults)) return null;
+
+  const seenUrls = new Set();
+  const results = [];
+  for (const item of webResults) {
+    if (!isPlainObject(item) || typeof item.url !== 'string') continue;
+    const url = item.url.trim();
+    const check = validatePublicUrl(url);
+    if (!check.ok || seenUrls.has(check.url)) continue;
+    seenUrls.add(check.url);
+
+    results.push({
+      title: typeof item.title === 'string' && item.title.trim()
+        ? item.title.trim()
+        : url,
+      url,
+      description: typeof item.description === 'string' ? item.description : '',
+    });
+    if (results.length >= SEARCH_RESULT_LIMIT) break;
+  }
+  return results;
+}
+
 function validateGradbuddyBody(body) {
   if (!isPlainObject(body) || !isPlainObject(body.person)) {
     return { ok: false, error: 'Expected a JSON object with a person object.' };
@@ -464,6 +506,82 @@ export function createAppServer({
               : tooLarge
                 ? 'GradBuddy response was too large.'
                 : 'Could not fetch plan via GradBuddy.',
+          });
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/search-web') {
+        let body;
+        try {
+          body = await readJsonBody(req);
+        } catch (error) {
+          const tooLarge = error.message === 'PAYLOAD_TOO_LARGE';
+          sendJson(res, tooLarge ? 413 : 400, {
+            ok: false,
+            error: tooLarge ? 'Request body too large.' : 'Invalid JSON body.',
+          });
+          return;
+        }
+
+        const check = validateSearchQuery(body?.query);
+        if (!check.ok) {
+          sendJson(res, 400, { ok: false, error: check.error });
+          return;
+        }
+        if (!apiKey) {
+          sendJson(res, 503, {
+            ok: false,
+            error: 'FIRECRAWL_API_KEY is not configured on the server. Search is unavailable.',
+          });
+          return;
+        }
+
+        try {
+          const response = await fetchImpl(FIRECRAWL_SEARCH_URL, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              query: check.query,
+              limit: SEARCH_RESULT_LIMIT,
+              sources: [{ type: 'web' }],
+            }),
+            signal: AbortSignal.timeout(fetchTimeoutMs),
+            redirect: 'error',
+          });
+
+          const payload = await readFirecrawlPayload(response);
+          if (!response.ok || payload?.success === false) {
+            sendJson(res, 502, {
+              ok: false,
+              error: `Firecrawl search request failed (${response.status}).`,
+            });
+            return;
+          }
+
+          const results = normalizeSearchResults(payload);
+          if (!results) {
+            sendJson(res, 502, {
+              ok: false,
+              error: 'Firecrawl search returned an invalid response.',
+            });
+            return;
+          }
+          sendJson(res, 200, { ok: true, results });
+        } catch (error) {
+          const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+          const tooLarge = error.message === 'FIRECRAWL_RESPONSE_TOO_LARGE';
+          sendJson(res, timedOut ? 504 : tooLarge ? 422 : 502, {
+            ok: false,
+            error: timedOut
+              ? 'Timed out searching the web.'
+              : tooLarge
+                ? 'Firecrawl search response was too large.'
+                : 'Could not search the web via Firecrawl.',
           });
         }
         return;

@@ -34,6 +34,14 @@ function postJson(baseUrl, body, raw = false) {
   });
 }
 
+function postSearchJson(baseUrl, body, raw = false) {
+  return fetch(`${baseUrl}/api/search-web`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Connection: 'close' },
+    body: raw ? body : JSON.stringify(body),
+  });
+}
+
 test('validatePublicUrl allows public web URLs and blocks local, private, credential, and login hosts', () => {
   assert.equal(validatePublicUrl('https://example.com/job').ok, true);
   assert.equal(validatePublicUrl('http://example.com/job').ok, true);
@@ -53,6 +61,131 @@ test('validatePublicUrl allows public web URLs and blocks local, private, creden
   assert.equal(validatePublicUrl('https://user:pass@example.com/job').ok, false);
   assert.equal(validatePublicUrl('https://www.facebook.com/groups/123').ok, false);
   assert.equal(validatePublicUrl('https://linkedin.com/jobs/view/1').ok, false);
+});
+
+test('POST /api/search-web validates the query without calling Firecrawl', async () => {
+  let fetchCalls = 0;
+  await withServer({
+    apiKey: 'test-key-never-real',
+    fetchImpl: async () => { fetchCalls += 1; throw new Error('must not fetch'); },
+  }, async (baseUrl) => {
+    for (const body of [
+      {},
+      { query: '   ' },
+      { query: 42 },
+      { query: 'x'.repeat(501) },
+    ]) {
+      const res = await postSearchJson(baseUrl, body);
+      assert.equal(res.status, 400);
+      assert.equal((await res.json()).ok, false);
+    }
+    const invalidJson = await postSearchJson(baseUrl, '{', true);
+    assert.equal(invalidJson.status, 400);
+    assert.equal(fetchCalls, 0);
+  });
+});
+
+test('POST /api/search-web returns 503 without an API key and does not call fetch', async () => {
+  let fetchCalls = 0;
+  await withServer({
+    apiKey: '',
+    fetchImpl: async () => { fetchCalls += 1; throw new Error('must not fetch'); },
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student jobs' });
+    assert.equal(res.status, 503);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(fetchCalls, 0);
+  });
+});
+
+test('POST /api/search-web returns a safe results list from a mocked Firecrawl response', async () => {
+  let request;
+  const mockFetch = async (url, options) => {
+    request = { url, options };
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        success: true,
+        data: {
+          web: [
+            {
+              title: 'Official offer',
+              url: 'https://example.com/job',
+              description: 'Official offer details',
+            },
+            {
+              title: 'Facebook group',
+              url: 'https://www.facebook.com/groups/123',
+              description: 'Must be filtered',
+            },
+            {
+              title: 'Local page',
+              url: 'http://localhost:3000/job',
+              description: 'Must be filtered',
+            },
+            {
+              title: 'Private address',
+              url: 'http://127.0.0.1/job',
+              description: 'Must be filtered',
+            },
+            {
+              title: 'Scholarship',
+              url: 'https://example.org/scholarship',
+              description: 'Scholarship details',
+            },
+            { title: 'Missing URL' },
+          ],
+        },
+      }),
+    };
+  };
+
+  await withServer({ apiKey: 'test-key-never-real', fetchImpl: mockFetch }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: '  student jobs  ' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.deepEqual(data.results, [
+      {
+        title: 'Official offer',
+        url: 'https://example.com/job',
+        description: 'Official offer details',
+      },
+      {
+        title: 'Scholarship',
+        url: 'https://example.org/scholarship',
+        description: 'Scholarship details',
+      },
+    ]);
+  });
+
+  assert.equal(request.url, 'https://api.firecrawl.dev/v2/search');
+  assert.equal(request.options.headers.Authorization, 'Bearer test-key-never-real');
+  assert.equal(request.options.redirect, 'error');
+  assert.deepEqual(JSON.parse(request.options.body), {
+    query: 'student jobs',
+    limit: 5,
+    sources: [{ type: 'web' }],
+  });
+});
+
+test('POST /api/search-web does not expose upstream error details', async () => {
+  await withServer({
+    apiKey: 'test-key-never-real',
+    fetchImpl: async () => ({
+      ok: false,
+      status: 429,
+      text: async () => JSON.stringify({ success: false, error: 'secret upstream detail' }),
+    }),
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'scholarships' });
+    assert.equal(res.status, 502);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(JSON.stringify(data).includes('secret upstream detail'), false);
+  });
 });
 
 test('POST /api/fetch-url returns 503 without an API key and does not call fetch', async () => {
