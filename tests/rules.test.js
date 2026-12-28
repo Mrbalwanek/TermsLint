@@ -163,6 +163,24 @@ test('26th birthday boundary: ZUS ends on birthday, PIT Zero includes birthday',
   assert.equal(after.deductionSummary.pit.status, 'taxable_standard');
 });
 
+test('age validation keeps 13 and 99 inclusive and rejects only outside values', () => {
+  for (const age of [13, 99]) {
+    const result = evaluateOffer(
+      { rawText: 'Umowa zlecenie, 35 zł brutto/h', context: baseContext({ ageYearsOnWorkDate: age }) },
+      rules,
+    );
+    assert.equal(result.ok, true);
+  }
+  for (const age of [12, 100]) {
+    const result = evaluateOffer(
+      { rawText: 'Umowa zlecenie, 35 zł brutto/h', context: baseContext({ ageYearsOnWorkDate: age }) },
+      rules,
+    );
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors, ['Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.']);
+  }
+});
+
 test('validation rejects conflicting dateOfBirth vs manual age', () => {
   const res = evaluateOffer(
     {

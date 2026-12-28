@@ -7,6 +7,8 @@ import {
   t,
   translateReportLabel,
   translateReportText,
+  translateRuleId,
+  translateStatus,
 } from './languages.js';
 import { generateEmployerMessage } from './messageTemplates.js';
 import { compareOffers, createOfferStorage } from './compareStore.js';
@@ -48,6 +50,7 @@ let currentSourceMode = 'pasted';
 let currentSourceUrl = null;
 let currentFetchedAt = null;
 let currentResult = null;
+let currentErrors = null;
 let saveEnabled = false;
 let savedOffers = [];
 let comparison = null;
@@ -458,6 +461,7 @@ function renderEmpty() {
 
 function renderErrors(errors) {
   currentResult = null;
+  currentErrors = Array.isArray(errors) ? [...errors] : [errors];
   resultsEl.replaceChildren();
   document.dispatchEvent(new CustomEvent('termslint:reset'));
   sourceModeLabel.textContent = tr('sourceValidationError');
@@ -720,6 +724,7 @@ function buildCompareSection() {
 
 function renderResult(result, preserveBoard = false) {
   currentResult = result;
+  currentErrors = null;
   resultsEl.replaceChildren();
   sourceModeLabel.textContent =
     result.sourceMode === 'synthetic'
@@ -729,7 +734,7 @@ function renderResult(result, preserveBoard = false) {
         : tr('sourcePasted');
 
   const banner = el('div', `status-banner status-banner--${result.status}`);
-  banner.appendChild(el('div', 'status-code', result.status));
+  banner.appendChild(el('div', 'status-code', translateStatus(result.status, getLang())));
   banner.appendChild(el('p', 'status-desc', statusText(result.status)));
   resultsEl.appendChild(banner);
 
@@ -770,7 +775,7 @@ function renderResult(result, preserveBoard = false) {
     for (const flag of result.flags) {
       const item = el('article', `flag-item flag-item--${flag.severity}`);
       const top = el('div', 'flag-top');
-      top.appendChild(el('span', 'flag-id', flag.ruleId));
+      top.appendChild(el('span', 'flag-id', translateRuleId(flag.ruleId, getLang())));
       top.appendChild(el('span', `flag-sev flag-sev--${flag.severity}`, localized(flag.severity)));
       item.appendChild(top);
 
@@ -855,6 +860,9 @@ function renderResult(result, preserveBoard = false) {
 
   const notes = el('ul', 'notes-list');
   for (const note of result.deductionSummary.notes) {
+    // The no-flags explanation is only relevant to a clean flag list. Do not
+    // show it underneath a report that already contains red/review findings.
+    if (result.status !== 'no_flags_found' && note.startsWith('No flags found')) continue;
     notes.appendChild(el('li', null, localizedText(note)));
   }
   resultsEl.appendChild(notes);
@@ -867,14 +875,35 @@ function renderResult(result, preserveBoard = false) {
 
 function renderCurrent() {
   if (currentResult) renderResult(currentResult, true);
+  else if (currentErrors) renderErrors(currentErrors);
   else renderEmpty();
+}
+
+function invalidateReport() {
+  if (!currentResult && !currentErrors && !resultsEl.querySelector('.error-box')) return;
+  currentResult = null;
+  currentErrors = null;
+  comparison = null;
+  comparisonError = '';
+  renderEmpty();
+  document.dispatchEvent(new CustomEvent('termslint:reset'));
 }
 
 rawTextEl.addEventListener('input', () => {
   currentSourceMode = 'pasted';
   currentSourceUrl = null;
   currentFetchedAt = null;
+  invalidateReport();
   sourceModeLabel.textContent = tr('sourcePasted');
+});
+
+// A report is a snapshot of the text and context used for that run. Editing
+// either one invalidates the snapshot instead of leaving a stale-looking report.
+form.addEventListener('input', (event) => {
+  if (event.target !== rawTextEl) invalidateReport();
+});
+form.addEventListener('change', (event) => {
+  if (event.target !== rawTextEl) invalidateReport();
 });
 
 document.addEventListener('termslint:source', (event) => {
@@ -901,6 +930,7 @@ document.querySelectorAll('[data-sample]').forEach((button) => {
     currentSourceMode = 'synthetic';
     currentSourceUrl = null;
     currentFetchedAt = null;
+    invalidateReport();
     sourceModeLabel.textContent = tr('sourceSampleLoaded');
   });
 });
@@ -913,6 +943,7 @@ document.getElementById('clear-btn').addEventListener('click', () => {
   currentSourceUrl = null;
   currentFetchedAt = null;
   currentResult = null;
+  currentErrors = null;
   comparison = null;
   comparisonError = '';
   sourceModeLabel.textContent = tr('sourceWaiting');

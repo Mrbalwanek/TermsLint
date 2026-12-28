@@ -1,6 +1,13 @@
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
 import { initSourcePickers, setSourceMethod } from './sourcePicker.js';
-import { getLang, t, translateDashboardText } from './languages.js';
+import {
+  dashboardTextKey,
+  getLang,
+  t,
+  translateDashboardText,
+  translateRuleId,
+  translateStatus,
+} from './languages.js';
 
 const byId = (id) => document.getElementById(id);
 
@@ -13,6 +20,8 @@ function asText(value, fallback = '') {
   }
   if (typeof value.message === 'string') return value.message;
   if (typeof value.error === 'string') return value.error;
+  if (value.message && typeof value.message === 'object') return asText(value.message, fallback);
+  if (value.error && typeof value.error === 'object') return asText(value.error, fallback);
   return fallback;
 }
 
@@ -28,8 +37,19 @@ function make(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined && text !== null) {
-    node.textContent = translateDashboardText(asText(text));
+    const value = asText(text);
+    node.textContent = translateDashboardText(value);
+    const key = dashboardTextKey(value);
+    if (key) node.dataset.langText = key;
   }
+  return node;
+}
+
+// Provider text, source quotations and debug JSON are data, not UI labels.
+function makeRaw(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = asText(text);
   return node;
 }
 
@@ -37,7 +57,10 @@ function clear(node) {
   node.replaceChildren();
 }
 
+const statusStates = new WeakMap();
+
 function setStatus(node, message, kind = '') {
+  statusStates.set(node, { message, kind });
   node.textContent = translateDashboardText(asText(message, 'Unknown error.'));
   node.classList.remove('is-error', 'is-success');
   if (kind) node.classList.add(`is-${kind}`);
@@ -60,10 +83,10 @@ function httpsHref(rawUrl) {
   }
 }
 
-function makeHttpsLink(rawUrl, label) {
+function makeHttpsLink(rawUrl, label, raw = false) {
   const href = httpsHref(rawUrl);
   if (!href) return null;
-  const link = make('a', 'dashboard-link', label);
+  const link = raw ? makeRaw('a', 'dashboard-link', label) : make('a', 'dashboard-link', label);
   link.href = href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
@@ -153,9 +176,9 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     const list = make('ul', 'dashboard-search-list');
     for (const result of results) {
       const item = make('li', 'dashboard-search-result');
-      const titleLink = makeHttpsLink(result.url, result.title);
-      item.appendChild(titleLink || make('strong', null, result.title));
-      if (result.description) item.appendChild(make('p', null, result.description));
+      const titleLink = makeHttpsLink(result.url, result.title, true);
+      item.appendChild(titleLink || makeRaw('strong', null, result.title));
+      if (result.description) item.appendChild(makeRaw('p', null, result.description));
 
       const loadButton = make('button', 'btn btn-secondary', 'Load & check');
       loadButton.type = 'button';
@@ -252,6 +275,9 @@ for (const button of document.querySelectorAll('[data-open-module]')) {
 let fetchedText = '';
 let fetchedSource = { sourceMode: 'live', sourceUrl: null, fetchedAt: null };
 let scholarshipSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
+let currentScholarshipResult = null;
+let currentScholarshipErrors = null;
+let currentGradbuddyData = null;
 
 const publicUrlForm = byId('public-url-form');
 const publicUrlStatus = byId('public-url-status');
@@ -275,6 +301,8 @@ function loadOfferText(text, source) {
 }
 
 function loadScholarshipText(text, source) {
+  currentScholarshipResult = null;
+  currentScholarshipErrors = null;
   setSourceMethod('scholarships', 'text');
   scholarshipText.value = text;
   scholarshipText.dispatchEvent(new Event('input', { bubbles: true }));
@@ -286,6 +314,9 @@ function loadScholarshipText(text, source) {
 
 scholarshipText.addEventListener('input', () => {
   scholarshipSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
+  currentScholarshipResult = null;
+  currentScholarshipErrors = null;
+  scholarshipResult.hidden = true;
 });
 
 publicUrlForm.addEventListener('submit', async (event) => {
@@ -368,7 +399,9 @@ scholarshipUrlForm.addEventListener('submit', async (event) => {
   }
 });
 
-function renderScholarshipErrors(errors) {
+function renderScholarshipErrors(errors, updateStatus = true) {
+  currentScholarshipErrors = errors;
+  currentScholarshipResult = null;
   clear(scholarshipResult);
   const items = Array.isArray(errors) ? errors : [errors || 'Evaluation could not be completed.'];
   const message = items
@@ -376,13 +409,17 @@ function renderScholarshipErrors(errors) {
     .join(' ');
   scholarshipResult.appendChild(make('p', null, message));
   scholarshipResult.hidden = false;
-  setStatus(scholarshipStatus, 'Could not evaluate the scholarship. Check the highlighted input.', 'error');
+  if (updateStatus) {
+    setStatus(scholarshipStatus, 'Could not evaluate the scholarship. Check the highlighted input.', 'error');
+  }
 }
 
-function renderScholarship(result) {
+function renderScholarship(result, updateStatus = true) {
+  currentScholarshipResult = result;
+  currentScholarshipErrors = null;
   clear(scholarshipResult);
   const title = make('h3', null, tr('scholarshipReportTitle', {
-    status: translateDashboardText(result.status),
+    status: translateStatus(result.status, getLang()),
   }));
   scholarshipResult.appendChild(title);
 
@@ -419,9 +456,9 @@ function renderScholarship(result) {
     scholarshipResult.appendChild(make('h4', null, 'Flags and evidence'));
     for (const flag of result.flags) {
       const item = make('article', `dashboard-flag dashboard-flag--${flag.severity}`);
-      item.appendChild(make('strong', null, flag.ruleId));
+      item.appendChild(make('strong', null, translateRuleId(flag.ruleId, getLang())));
       item.appendChild(make('p', null, flag.reason));
-      if (flag.quote) item.appendChild(make('blockquote', null, `“${flag.quote}”`));
+      if (flag.quote) item.appendChild(makeRaw('blockquote', null, `“${flag.quote}”`));
       scholarshipResult.appendChild(item);
     }
   } else {
@@ -430,7 +467,7 @@ function renderScholarship(result) {
 
   const details = make('details');
   details.appendChild(make('summary', null, 'Evidence from the text'));
-  details.appendChild(make('pre', null, JSON.stringify(result.parsed, null, 2)));
+  details.appendChild(makeRaw('pre', null, JSON.stringify(result.parsed, null, 2)));
   scholarshipResult.appendChild(details);
 
   if (result.notes?.length) {
@@ -442,11 +479,15 @@ function renderScholarship(result) {
   if (sourceLink) scholarshipResult.appendChild(sourceLink);
 
   scholarshipResult.hidden = false;
-  setStatus(scholarshipStatus, 'Evaluation complete. Always confirm the official regulations.', 'success');
+  if (updateStatus) {
+    setStatus(scholarshipStatus, 'Evaluation complete. Always confirm the official regulations.', 'success');
+  }
 }
 
 byId('scholarship-form').addEventListener('submit', (event) => {
   event.preventDefault();
+  currentScholarshipResult = null;
+  currentScholarshipErrors = null;
   scholarshipResult.hidden = true;
   try {
     const rawText = scholarshipText.value;
@@ -503,6 +544,7 @@ byId('gb-college').addEventListener('input', () => {
 });
 
 function renderGradbuddy(data) {
+  currentGradbuddyData = data;
   const linkContainer = byId('gradbuddy-link');
   clear(linkContainer);
   const link = makeHttpsLink(data.link?.url, 'Open US college plan');
@@ -555,31 +597,32 @@ gradbuddyForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = gradbuddyForm.querySelector('button[type="submit"]');
   submit.disabled = true;
+  currentGradbuddyData = null;
   gradbuddyResult.hidden = true;
   setStatus(gradbuddyStatus, 'Contacting GradBuddy…');
 
   try {
-    const numberField = (id, label) => {
+    const numberField = (id, labelKey) => {
       const raw = byId(id).value.trim();
       const value = Number(raw);
       if (raw === '' || !Number.isFinite(value) || value < 0) {
-        throw new Error(`${label} must be a non-negative number.`);
+        throw new Error(tr('nonNegativeNumberError', { label: tr(labelKey) }));
       }
       return value;
     };
     const person = {
-      college: numberField('gb-college', 'College ID'),
+      college: numberField('gb-college', 'collegeIdLabel'),
       major: byId('gb-major').value.trim(),
       degree_type: byId('gb-degree-type').value.trim(),
       state: byId('gb-state').value.trim().toUpperCase(),
-      family_income: numberField('gb-family-income', 'Family income'),
-      parent_contribution: numberField('gb-parent-contribution', 'Parent contribution'),
+      family_income: numberField('gb-family-income', 'familyIncomeLabel'),
+      parent_contribution: numberField('gb-parent-contribution', 'parentContributionLabel'),
     };
     if (!Number.isInteger(person.college) || person.college <= 0) {
-      throw new Error('College ID must be a positive integer.');
+      throw new Error(tr('collegeIdPositiveError'));
     }
-    if (!person.major || !person.degree_type) throw new Error('Major and degree type are required.');
-    if (!/^[A-Z]{2}$/.test(person.state)) throw new Error('State must be a two-letter code.');
+    if (!person.major || !person.degree_type) throw new Error(tr('majorDegreeRequired'));
+    if (!/^[A-Z]{2}$/.test(person.state)) throw new Error(tr('stateCodeError'));
 
     const payload = { person };
 
@@ -613,7 +656,7 @@ setupWebSearch({
     sourceUrl: data.sourceUrl || result.url,
     fetchedAt: data.fetchedAt || null,
   }),
-  loadedMessage: 'Loaded. Click Run check to review the offer.',
+  loadedMessage: 'Text loaded into Job Offers. Click Run check to review it.',
 });
 
 setupWebSearch({
@@ -626,7 +669,22 @@ setupWebSearch({
     sourceUrl: data.sourceUrl || result.url,
     fetchedAt: data.fetchedAt || null,
   }),
-  loadedMessage: 'Loaded. Add your context and evaluate the scholarship.',
+  loadedMessage: 'Add your context and evaluate the scholarship.',
+});
+
+document.addEventListener('termslint:language', () => {
+  if (currentScholarshipResult) {
+    renderScholarship(currentScholarshipResult, false);
+  } else if (currentScholarshipErrors) {
+    renderScholarshipErrors(currentScholarshipErrors, false);
+  }
+  if (currentGradbuddyData) renderGradbuddy(currentGradbuddyData);
+
+  // Reuse the original message so a second language switch remains lossless.
+  for (const status of document.querySelectorAll('.dashboard-status')) {
+    const state = statusStates.get(status);
+    if (state) setStatus(status, state.message, state.kind);
+  }
 });
 
 byId('scholarship-today').value = localIsoDate();

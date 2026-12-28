@@ -4,6 +4,7 @@ import {
   t,
   translateReportLabel,
   translateReportText,
+  translateRuleId,
 } from './languages.js';
 
 const tr = (key) => t(getLang(), key);
@@ -13,6 +14,7 @@ const format = (key, values) => Object.entries(values).reduce(
 );
 const localized = (value) => translateReportLabel(value, getLang());
 const localizedText = (value) => translateReportText(value, getLang());
+const ruleLabel = (value) => translateRuleId(value, getLang());
 
 function initInteractions() {
   const isPrototype =
@@ -246,7 +248,7 @@ function initInteractions() {
     card.dataset.stage = laneEntry.stage.id;
     laneEntry.laneCards.appendChild(card);
     updateLaneCounts();
-    boardStatus.textContent = `${card.dataset.ruleId} → ${stageLabel(laneEntry.stage)}.`;
+    boardStatus.textContent = `${ruleLabel(card.dataset.ruleId)} → ${stageLabel(laneEntry.stage)}.`;
   }
 
   function cycleCard(card) {
@@ -265,12 +267,12 @@ function initInteractions() {
     card.dataset.stage = flag.severity === 'info' ? 'discuss' : 'review';
     card.setAttribute(
       'aria-label',
-      format('cardAria', { ruleId: flag.ruleId }),
+      format('cardAria', { ruleId: ruleLabel(flag.ruleId) }),
     );
 
     const top = make('div', 'board-card-top');
     top.append(
-      make('span', 'board-card-id', flag.ruleId),
+      make('span', 'board-card-id', ruleLabel(flag.ruleId)),
       make('span', 'board-card-severity', localized(flag.severity)),
     );
     card.appendChild(top);
@@ -353,9 +355,15 @@ function initInteractions() {
     for (const card of board.querySelectorAll('.board-card')) {
       const stageButton = card.querySelector('.board-card-stage');
       if (stageButton) stageButton.textContent = tr('changeStage');
-      card.setAttribute('aria-label', format('cardAria', { ruleId: card.dataset.ruleId }));
+      card.setAttribute('aria-label', format('cardAria', { ruleId: ruleLabel(card.dataset.ruleId) }));
+      const id = card.querySelector('.board-card-id');
+      if (id) id.textContent = ruleLabel(card.dataset.ruleId);
       const severity = card.querySelector('.board-card-severity');
       if (severity) severity.textContent = localized(card.dataset.severity);
+      const index = Number(card.dataset.cardId?.replace('flag-', ''));
+      const flag = currentResult?.flags?.[index];
+      const reason = card.querySelector('.board-card-reason');
+      if (flag && reason) reason.textContent = localizedText(flag.reason) || tr('none');
     }
     updateFilterStatus();
     if (!currentResult) boardStatus.textContent = tr('boardEmptyStatus');

@@ -85,18 +85,39 @@ test('POST /api/search-web validates the query without calling Firecrawl', async
   });
 });
 
-test('POST /api/search-web returns 503 without an API key and does not call fetch', async () => {
-  let fetchCalls = 0;
+test('POST /api/search-web uses the public HTML fallback without an API key', async () => {
+  let request;
   await withServer({
     apiKey: '',
-    fetchImpl: async () => { fetchCalls += 1; throw new Error('must not fetch'); },
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        text: async () => `<!doctype html><html><body>
+          <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fjob%3Fa%3D1%26b%3D2&amp;rut=abc">Student offer</a>
+          <a class="result__snippet" href="#">Paid zlecenie</a>
+          <a class="result__a" href="http://127.0.0.1/job">Private result</a>
+          <a class="result__snippet" href="#">filtered</a>
+        </body></html>`,
+      };
+    },
   }, async (baseUrl) => {
     const res = await postSearchJson(baseUrl, { query: 'student jobs' });
-    assert.equal(res.status, 503);
+    assert.equal(res.status, 200);
     const data = await res.json();
-    assert.equal(data.ok, false);
-    assert.equal(fetchCalls, 0);
+    assert.equal(data.ok, true);
+    assert.equal(data.provider, 'duckduckgo-html');
+    assert.deepEqual(data.results, [{
+      title: 'Student offer',
+      url: 'https://example.com/job?a=1&b=2',
+      description: 'Paid zlecenie',
+    }]);
   });
+  const requestUrl = new URL(request.url);
+  assert.equal(requestUrl.origin, 'https://html.duckduckgo.com');
+  assert.equal(requestUrl.searchParams.get('q'), 'student jobs');
+  assert.equal(request.options.redirect, 'error');
 });
 
 test('POST /api/search-web returns a safe results list from a mocked Firecrawl response', async () => {
@@ -188,18 +209,32 @@ test('POST /api/search-web does not expose upstream error details', async () => 
   });
 });
 
-test('POST /api/fetch-url returns 503 without an API key and does not call fetch', async () => {
-  let fetchCalls = 0;
+test('POST /api/fetch-url reads a public HTML page without an API key', async () => {
+  let request;
   await withServer({
     apiKey: '',
-    fetchImpl: async () => { fetchCalls += 1; throw new Error('must not fetch'); },
+    lookupImpl: publicLookup,
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (name) => name === 'content-type' ? 'text/html; charset=utf-8' : '' },
+        text: async () => '<html><head><style>hidden</style></head><body><h1>Offer</h1><p>Umowa zlecenie, 35 zł brutto/h.</p><script>bad()</script></body></html>',
+      };
+    },
   }, async (baseUrl) => {
     const res = await postJson(baseUrl, { url: 'https://example.com/job' });
-    assert.equal(res.status, 503);
+    assert.equal(res.status, 200);
     const data = await res.json();
-    assert.equal(data.ok, false);
-    assert.equal(fetchCalls, 0);
+    assert.equal(data.ok, true);
+    assert.equal(data.sourceMode, 'live');
+    assert.equal(data.sourceProvider, 'direct');
+    assert.match(data.rawText, /Umowa zlecenie, 35 zł brutto\/h/);
+    assert.doesNotMatch(data.rawText, /bad\(\)|hidden/);
   });
+  assert.equal(request.url, 'https://example.com/job');
+  assert.equal(request.options.redirect, 'manual');
 });
 
 test('POST /api/fetch-url returns live markdown from a mocked Firecrawl response', async () => {

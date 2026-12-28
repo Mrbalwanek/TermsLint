@@ -243,7 +243,7 @@ export function evaluateScholarship(input) {
     deadlineSummary,
     localSimulation,
     notes: [
-      'no_flags_found does NOT guarantee eligibility or an award — always read the official regulations.',
+      'No flags found does NOT guarantee eligibility or an award — always read the official regulations.',
     ],
   };
 }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { htmlToText, parseDuckDuckGoResults } from './src/web.js';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY_BYTES = 16 * 1024;
@@ -13,8 +14,12 @@ const DNS_TIMEOUT_MS = 5_000;
 const GRADBUDDY_PLAN_URL = 'https://plan.gradbuddy.io/v1/plan';
 const MAX_GRADBUDDY_RESPONSE_CHARS = 1_000_000;
 const FIRECRAWL_SEARCH_URL = 'https://api.firecrawl.dev/v2/search';
+const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
+const PUBLIC_SEARCH_URL = 'https://html.duckduckgo.com/html/';
 const SEARCH_QUERY_MAX_CHARS = 500;
 const SEARCH_RESULT_LIMIT = 5;
+const MAX_SEARCH_RESPONSE_CHARS = 250_000;
+const MAX_DIRECT_FETCH_REDIRECTS = 3;
 
 const BLOCKED_LOGIN_HOSTS = ['facebook.com', 'fb.com', 'instagram.com', 'linkedin.com'];
 
@@ -335,10 +340,7 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function normalizeSearchResults(payload) {
-  const webResults = payload?.data?.web;
-  if (!Array.isArray(webResults)) return null;
-
+function normalizeSearchResultItems(webResults) {
   const seenUrls = new Set();
   const results = [];
   for (const item of webResults) {
@@ -352,12 +354,101 @@ function normalizeSearchResults(payload) {
       title: typeof item.title === 'string' && item.title.trim()
         ? item.title.trim()
         : url,
-      url,
+      url: check.url,
       description: typeof item.description === 'string' ? item.description : '',
     });
     if (results.length >= SEARCH_RESULT_LIMIT) break;
   }
   return results;
+}
+
+function normalizeSearchResults(payload) {
+  const webResults = payload?.data?.web;
+  if (!Array.isArray(webResults)) return null;
+  return normalizeSearchResultItems(webResults);
+}
+
+async function readLimitedText(response, maxChars, errorCode) {
+  if (typeof response.text !== 'function') {
+    throw new Error(errorCode);
+  }
+  const text = await response.text();
+  if (text.length > maxChars) throw new Error(errorCode);
+  return text;
+}
+
+function responseHeader(response, name) {
+  return response.headers?.get?.(name) || '';
+}
+
+function apiErrorPayload(error, fallbackMessage, statusCode = 502) {
+  const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+  const tooLarge = error?.message === 'FIRECRAWL_RESPONSE_TOO_LARGE'
+    || error?.message === 'SEARCH_RESPONSE_TOO_LARGE'
+    || error?.message === 'PAGE_RESPONSE_TOO_LARGE';
+  const invalidResponse = error?.message === 'INVALID_UPSTREAM_RESPONSE';
+  return {
+    statusCode: timedOut ? 504 : tooLarge ? 422 : invalidResponse ? 502 : statusCode,
+    payload: {
+      ok: false,
+      errorCode: timedOut ? 'UPSTREAM_TIMEOUT' : tooLarge ? 'RESPONSE_TOO_LARGE' : invalidResponse ? 'INVALID_UPSTREAM_RESPONSE' : 'UPSTREAM_ERROR',
+      error: timedOut
+        ? 'The web service timed out. Try again or paste the text manually.'
+        : tooLarge
+          ? 'The web service returned too much data. Paste the relevant text manually.'
+          : invalidResponse
+            ? 'The web service returned an unreadable response. Try again or paste the text manually.'
+            : fallbackMessage,
+    },
+  };
+}
+
+// Fetch a public page directly when Firecrawl is not configured. Redirects are
+// followed manually so every hop is checked against the same SSRF rules.
+async function fetchDirectPage(rawUrl, fetchImpl, lookupImpl, timeoutMs) {
+  let currentUrl = rawUrl;
+  for (let hop = 0; hop <= MAX_DIRECT_FETCH_REDIRECTS; hop += 1) {
+    const resolved = await assertPublicUrlResolvesPublic(currentUrl, lookupImpl);
+    if (!resolved.ok) {
+      const error = new Error('INVALID_PUBLIC_URL');
+      error.publicUrlError = resolved.error;
+      throw error;
+    }
+    currentUrl = resolved.url;
+    const response = await fetchImpl(currentUrl, {
+      headers: {
+        Accept: 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8',
+        'User-Agent': 'TermsLint/1.0 (public offer reader)',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: 'manual',
+    });
+
+    const location = responseHeader(response, 'location');
+    if ([301, 302, 303, 307, 308].includes(response.status) && location) {
+      if (hop === MAX_DIRECT_FETCH_REDIRECTS) throw new Error('TOO_MANY_REDIRECTS');
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+    if (!response.ok) {
+      const error = new Error(`PAGE_HTTP_${response.status}`);
+      error.pageStatus = response.status;
+      throw error;
+    }
+
+    const contentType = responseHeader(response, 'content-type').toLowerCase();
+    const text = await readLimitedText(response, MAX_MARKDOWN_CHARS, 'PAGE_RESPONSE_TOO_LARGE');
+    const rawText = contentType.includes('html') || contentType.includes('xhtml')
+      ? htmlToText(text)
+      : text;
+    return {
+      rawText,
+      sourceUrl: currentUrl,
+      fetchedAt: new Date().toISOString(),
+      sourceProvider: 'direct',
+    };
+  }
+  throw new Error('TOO_MANY_REDIRECTS');
 }
 
 function validateGradbuddyBody(body) {
@@ -530,10 +621,50 @@ export function createAppServer({
           return;
         }
         if (!apiKey) {
-          sendJson(res, 503, {
-            ok: false,
-            error: 'FIRECRAWL_API_KEY is not configured on the server. Search is unavailable.',
-          });
+          // Firecrawl is optional. DuckDuckGo's public HTML results provide a
+          // real search fallback without an API key or Firecrawl credits.
+          try {
+            const searchUrl = new URL(PUBLIC_SEARCH_URL);
+            searchUrl.searchParams.set('q', check.query);
+            const response = await fetchImpl(searchUrl.toString(), {
+              headers: {
+                Accept: 'text/html,application/xhtml+xml',
+                'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
+                'User-Agent': 'Mozilla/5.0 (compatible; TermsLint/1.0)',
+              },
+              signal: AbortSignal.timeout(fetchTimeoutMs),
+              redirect: 'error',
+            });
+            if (!response.ok) {
+              sendJson(res, 502, {
+                ok: false,
+                errorCode: 'SEARCH_UNAVAILABLE',
+                error: 'Web search is temporarily unavailable. Try a public link or paste the offer text.',
+              });
+              return;
+            }
+            const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_CHARS, 'SEARCH_RESPONSE_TOO_LARGE');
+            const items = parseDuckDuckGoResults(html);
+            if (!items) {
+              sendJson(res, 502, {
+                ok: false,
+                errorCode: 'INVALID_UPSTREAM_RESPONSE',
+                error: 'The search provider returned an unreadable response. Try again or paste the offer text.',
+              });
+              return;
+            }
+            sendJson(res, 200, {
+              ok: true,
+              results: normalizeSearchResultItems(items),
+              provider: 'duckduckgo-html',
+            });
+          } catch (error) {
+            const failure = apiErrorPayload(
+              error,
+              'Web search is temporarily unavailable. Try a public link or paste the offer text.',
+            );
+            sendJson(res, failure.statusCode, failure.payload);
+          }
           return;
         }
 
@@ -606,10 +737,40 @@ export function createAppServer({
           return;
         }
         if (!apiKey) {
-          sendJson(res, 503, {
-            ok: false,
-            error: 'FIRECRAWL_API_KEY is not configured on the server. Paste offer text manually instead.',
-          });
+          try {
+            const data = await fetchDirectPage(check.url, fetchImpl, lookupImpl, fetchTimeoutMs);
+            if (!data.rawText.trim()) {
+              sendJson(res, 422, {
+                ok: false,
+                errorCode: 'NO_READABLE_TEXT',
+                error: 'The page returned no readable text. Paste the offer text manually instead.',
+              });
+              return;
+            }
+            sendJson(res, 200, { ok: true, sourceMode: 'live', ...data });
+          } catch (error) {
+            const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+            const tooLarge = error.message === 'PAGE_RESPONSE_TOO_LARGE';
+            const invalidUrl = error.message === 'INVALID_PUBLIC_URL';
+            const statusCode = timedOut ? 504 : tooLarge ? 422 : invalidUrl ? 400 : 502;
+            sendJson(res, statusCode, {
+              ok: false,
+              errorCode: timedOut
+                ? 'UPSTREAM_TIMEOUT'
+                : tooLarge
+                  ? 'RESPONSE_TOO_LARGE'
+                  : invalidUrl
+                    ? 'INVALID_PUBLIC_URL'
+                    : 'URL_FETCH_FAILED',
+              error: timedOut
+                ? 'The page could not be fetched in time. Try again or paste the offer text.'
+                : tooLarge
+                  ? 'The page returned too much text. Paste the relevant offer text manually.'
+                  : invalidUrl
+                    ? error.publicUrlError || 'The public address is not allowed.'
+                    : 'Could not fetch the public page. Check the link or paste the offer text manually.',
+            });
+          }
           return;
         }
 
@@ -620,7 +781,7 @@ export function createAppServer({
         }
 
         try {
-          const response = await fetchImpl('https://api.firecrawl.dev/v2/scrape', {
+          const response = await fetchImpl(FIRECRAWL_SCRAPE_URL, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${apiKey}`,

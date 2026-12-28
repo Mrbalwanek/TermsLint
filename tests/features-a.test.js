@@ -4,7 +4,11 @@ import {
   DEFAULT_LANG,
   TRANSLATIONS,
   getLang,
+  translateDashboardText,
+  translateReportLabel,
   translateReportText,
+  translateRuleId,
+  translateStatus,
 } from '../public/languages.js';
 import { generateEmployerMessage } from '../public/messageTemplates.js';
 import { createOfferStorage, compareOffers } from '../public/compareStore.js';
@@ -106,4 +110,51 @@ test('plain-language field help and payout unknown text are available in EN and 
   assert.equal(TRANSLATIONS.en.workDateLabel, 'Work start date');
   assert.equal(TRANSLATIONS.pl.workDateLabel, 'Data rozpoczęcia pracy');
   assert.equal(TRANSLATIONS.pl.payoutDateUnknown, 'Nie wiem');
+});
+
+test('status and rule labels are readable in both UI languages', () => {
+  assert.equal(translateStatus('red_flags', 'en'), 'Issues found');
+  assert.equal(translateStatus('red_flags', 'pl'), 'Wykryto problemy');
+  assert.equal(translateStatus('no_flags_found', 'pl'), 'Brak wykrytych flag — nie gwarantuje bezpieczeństwa');
+  assert.equal(translateRuleId('GPA_BELOW_REQUIREMENT', 'en'), 'GPA below requirement');
+  assert.equal(translateRuleId('GPA_BELOW_REQUIREMENT', 'pl'), 'Średnia poniżej wymaganej');
+  assert.equal(translateReportLabel('red_flag', 'en'), 'Error');
+  assert.equal(translateReportLabel('red_flag', 'pl'), 'błąd');
+  assert.equal(translateReportLabel('exempt_if_conditions_met', 'en'), 'Exemption if conditions are met');
+  assert.equal(
+    translateReportText('Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.', 'en'),
+    'Enter your age on the work date as a whole number from 13 to 99, or provide your date of birth.',
+  );
+  assert.equal(
+    translateReportText('Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.', 'pl'),
+    'Podaj wiek na dzień rozpoczęcia pracy jako całą liczbę od 13 do 99 albo datę urodzenia.',
+  );
+  assert.equal(
+    translateReportText('ageYearsOnWorkDate (17) conflicts with dateOfBirth (26).', 'en'),
+    'The entered age (17) does not match the age calculated from your date of birth (26).',
+  );
+});
+
+test('dashboard templates and API errors translate without losing values', () => {
+  assert.equal(
+    translateDashboardText('5 result(s). Choose Load & check.', 'pl'),
+    '5 wynik(ów). Wybierz „Załaduj i sprawdź”.',
+  );
+  assert.equal(
+    translateDashboardText('Web search is temporarily unavailable. Try a public link or paste the offer text.', 'pl'),
+    'Wyszukiwanie w sieci jest chwilowo niedostępne. Spróbuj publicznego linku albo wklej tekst oferty.',
+  );
+  assert.equal(
+    translateDashboardText('GradBuddy request failed (429).', 'pl'),
+    'Żądanie GradBuddy nie powiodło się (kod 429).',
+  );
+});
+
+test('scholarship engine messages have Polish UI translations and no raw status codes', () => {
+  const deadline = translateReportText('Deadline (2027-01-10) is in 1 day(s).', 'pl');
+  assert.equal(deadline, 'Termin (2027-01-10) upływa za 1 dzień.');
+  const gpa = translateReportText('Your entered GPA/average (4) is below the mentioned requirement (4.5).', 'pl');
+  assert.match(gpa, /Twoja podana średnia/);
+  const note = translateReportText('No flags found does NOT guarantee eligibility or an award — always read the official regulations.', 'pl');
+  assert.doesNotMatch(note, /no_flags_found|day\(s\)|Your entered/);
 });

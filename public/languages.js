@@ -242,7 +242,7 @@ export const TRANSLATIONS = {
     officialSource: 'Oficjalne źródło',
     source: 'Źródło',
     effectiveFrom: 'Obowiązuje od',
-    parsedFieldsTitle: 'Pokaż sparsowane i efektywne pola',
+    parsedFieldsTitle: 'Pokaż rozpoznane i efektywne pola',
     footerStrong: 'TermsLint wspiera decyzje, ale nie zastępuje weryfikacji prawnej, podatkowej ani finansowej.',
     footerSpan: ' Zawsze potwierdź warunki u pracodawcy i w oficjalnych źródłach.',
     boardEyebrow: 'Opcjonalne narzędzia raportu',
@@ -485,10 +485,16 @@ Object.assign(TRANSLATIONS.en, {
   statusNoFlags: 'no_flags_found',
   statusNeedsReview: 'needs_review',
   statusRedFlags: 'red_flags',
+  statusLabelNoFlags: 'No flags found — not a safety guarantee',
+  statusLabelNeedsReview: 'Needs review',
+  statusLabelRedFlags: 'Issues found',
   fieldDeadline: 'deadline',
   fieldGpa: 'gpa',
   fieldEducationStatus: 'educationStatus',
   fieldAgeYears: 'ageYears',
+  collegeIdPositiveError: 'College ID must be a positive integer.',
+  majorDegreeRequired: 'Major and degree type are required.',
+  stateCodeError: 'State must be a two-letter code.',
 });
 
 Object.assign(TRANSLATIONS.pl, {
@@ -576,7 +582,7 @@ Object.assign(TRANSLATIONS.pl, {
   scholarshipReportTitle: 'Raport stypendium: {status}',
   localSimulationSummary: '{monthlyPLN} PLN/mies. × {months} mies. = {estimatedTotalPLN} PLN. Osobno od porównań studiów w USA.',
   nonNegativeNumberError: '{label} musi być liczbą nieujemną.',
-  gradbuddyRequestError: 'Żądanie GradBuddy nie powiodło się ({status}).',
+  gradbuddyRequestError: 'Żądanie GradBuddy nie powiodło się (kod {status}).',
   scholarshipRawTextRequired: 'rawText musi być niepustym tekstem.',
   scholarshipTodayRequired: 'todayDate jest wymagany w formacie RRRR-MM-DD.',
   scholarshipAgeInvalid: 'ageYears musi być skończoną liczbą nieujemną albo null.',
@@ -585,10 +591,16 @@ Object.assign(TRANSLATIONS.pl, {
   statusNoFlags: 'brak flag',
   statusNeedsReview: 'wymaga weryfikacji',
   statusRedFlags: 'wykryto błędy',
+  statusLabelNoFlags: 'Brak wykrytych flag — nie gwarantuje bezpieczeństwa',
+  statusLabelNeedsReview: 'Wymaga weryfikacji',
+  statusLabelRedFlags: 'Wykryto problemy',
   fieldDeadline: 'termin',
   fieldGpa: 'średnia/GPA',
   fieldEducationStatus: 'status edukacji',
   fieldAgeYears: 'wiek',
+  collegeIdPositiveError: 'ID uczelni musi być dodatnią liczbą całkowitą.',
+  majorDegreeRequired: 'Kierunek i typ studiów są wymagane.',
+  stateCodeError: 'Stan musi być dwuliterowym kodem.',
 });
 
 const FIELD_HELP_TRANSLATIONS = {
@@ -628,8 +640,62 @@ for (const [lang, entries] of Object.entries(FIELD_HELP_TRANSLATIONS)) {
 
 // Engine messages are translated at the presentation layer. The engine and its
 // rules remain language-neutral, and flag.quote is never passed through here.
+const EN_REPORT_TEXT = new Map(Object.entries({
+  'Computed age on workDate must be between 13 and 99.':
+    'Age on the work date must be between 13 and 99.',
+  'Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.':
+    'Enter your age on the work date as a whole number from 13 to 99, or provide your date of birth.',
+}));
+
 const PL_REPORT_TEXT = new Map(Object.entries({
-  'rawText must be a non-empty string.': 'rawText musi być niepustym tekstem.',
+  'rawText must be a non-empty string.': 'Tekst oferty musi być niepustym tekstem.',
+  'Web search is temporarily unavailable. Try a public link or paste the offer text.':
+    'Wyszukiwanie w sieci jest chwilowo niedostępne. Spróbuj publicznego linku albo wklej tekst oferty.',
+  'The search provider returned an unreadable response. Try again or paste the offer text.':
+    'Dostawca wyszukiwania zwrócił nieczytelną odpowiedź. Spróbuj ponownie albo wklej tekst oferty.',
+  'The web service timed out. Try again or paste the text manually.':
+    'Usługa sieciowa przekroczyła czas odpowiedzi. Spróbuj ponownie albo wklej tekst ręcznie.',
+  'The web service returned too much data. Paste the relevant text manually.':
+    'Usługa sieciowa zwróciła zbyt dużo danych. Wklej ręcznie odpowiedni fragment tekstu.',
+  'Could not fetch the public page. Check the link or paste the offer text manually.':
+    'Nie udało się pobrać publicznej strony. Sprawdź link albo wklej tekst oferty ręcznie.',
+  'The page returned no readable text. Paste the offer text manually instead.':
+    'Strona nie zawiera czytelnego tekstu. Wklej tekst oferty ręcznie.',
+  'The page returned no readable text. Paste it manually instead.':
+    'Strona nie zawiera czytelnego tekstu. Wklej go ręcznie.',
+  'The page returned too much text. Paste the relevant offer text manually.':
+    'Strona zawiera zbyt dużo tekstu. Wklej ręcznie odpowiedni fragment oferty.',
+  'The public address is not allowed.': 'Podany adres nie jest dozwolony.',
+  'URL is required.': 'Podaj adres URL.',
+  'Invalid URL format.': 'Nieprawidłowy format adresu URL.',
+  'Only http:// and https:// URLs are allowed.': 'Dozwolone są wyłącznie adresy HTTP i HTTPS.',
+  'URLs containing credentials are not allowed.': 'Adresy zawierające dane logowania nie są dozwolone.',
+  'Private or local addresses are not allowed.': 'Adresy prywatne i lokalne nie są dozwolone.',
+  'Login-walled sites are not fetched automatically. Please paste the offer text manually.':
+    'Stron wymagających logowania nie pobieramy automatycznie. Wklej tekst oferty ręcznie.',
+  'Search query is required.': 'Wpisz frazę wyszukiwania.',
+  'The public hostname could not be resolved.': 'Nie udało się rozwiązać publicznej nazwy hosta.',
+  'The search returned an invalid response.': 'Wyszukiwanie zwróciło nieprawidłową odpowiedź.',
+  'Firecrawl search returned an invalid response.': 'Firecrawl zwrócił nieprawidłową odpowiedź wyszukiwania.',
+  'Timed out searching the web.': 'Wyszukiwanie w sieci przekroczyło czas odpowiedzi.',
+  'Firecrawl search response was too large.': 'Odpowiedź wyszukiwania Firecrawl jest zbyt duża.',
+  'Could not search the web via Firecrawl.': 'Nie udało się przeszukać sieci przez Firecrawl.',
+  'Page returned no readable text. Paste offer text manually.': 'Strona nie zwróciła czytelnego tekstu. Wklej tekst oferty ręcznie.',
+  'Page returned too much text. Paste the relevant offer text manually.': 'Strona zwróciła zbyt dużo tekstu. Wklej odpowiedni fragment oferty ręcznie.',
+  'Timed out fetching URL.': 'Pobieranie adresu URL przekroczyło czas odpowiedzi.',
+  'Firecrawl response was too large.': 'Odpowiedź Firecrawl jest zbyt duża.',
+  'Could not fetch URL via Firecrawl.': 'Nie udało się pobrać adresu URL przez Firecrawl.',
+  'Could not fetch plan via GradBuddy.': 'Nie udało się pobrać planu przez GradBuddy.',
+  'Timed out fetching plan via GradBuddy.': 'Pobieranie planu przez GradBuddy przekroczyło czas odpowiedzi.',
+  'GradBuddy response was too large.': 'Odpowiedź GradBuddy jest zbyt duża.',
+  'GradBuddy returned an invalid response.': 'GradBuddy zwrócił nieprawidłową odpowiedź.',
+  'GradBuddy returned an error response.': 'GradBuddy zwrócił odpowiedź błędu.',
+  'Request body too large.': 'Treść żądania jest zbyt duża.',
+  'Invalid JSON body.': 'Nieprawidłowa treść JSON żądania.',
+  'FIRECRAWL_API_KEY is not configured on the server. Search is unavailable.':
+    'Konfiguracja Firecrawl nie jest dostępna na serwerze. Wyszukiwanie jest niedostępne.',
+  'FIRECRAWL_API_KEY is not configured on the server. Paste offer text manually instead.':
+    'Konfiguracja Firecrawl nie jest dostępna na serwerze. Wklej tekst oferty ręcznie.',
   'context must be an object.': 'context musi być obiektem.',
   'rules object (from rules/pl.json) is required.': 'Obiekt rules z rules/pl.json jest wymagany.',
   'workDate is required in YYYY-MM-DD format.': 'workDate jest wymagany w formacie YYYY-MM-DD.',
@@ -641,8 +707,8 @@ const PL_REPORT_TEXT = new Map(Object.entries({
     'Poprawna data today albo workDateRange jest wymagana dla tego okresu rozpoczęcia pracy.',
   'payoutDate must be in YYYY-MM-DD format.': 'payoutDate musi być w formacie YYYY-MM-DD.',
   'dateOfBirth must be in YYYY-MM-DD format.': 'dateOfBirth musi być w formacie YYYY-MM-DD.',
-  'Computed age on workDate must be between 13 and 99.': 'Wiek obliczony na datę pracy musi mieścić się w zakresie 13–99.',
-  'Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.': 'Podaj dateOfBirth albo całkowity ageYearsOnWorkDate w zakresie 13–99.',
+  'Computed age on workDate must be between 13 and 99.': 'Wiek na dzień rozpoczęcia pracy musi mieścić się w zakresie od 13 do 99.',
+  'Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.': 'Podaj wiek na dzień rozpoczęcia pracy jako całą liczbę od 13 do 99 albo datę urodzenia.',
   'payMin cannot be greater than payMax.': 'payMin nie może być większe niż payMax.',
   'overrides must be an object.': 'overrides musi być obiektem.',
   'under26ForZus conflicts with dateOfBirth and workDate.': 'under26ForZus jest sprzeczne z dateOfBirth i workDate.',
@@ -709,10 +775,10 @@ const PL_REPORT_TEXT = new Map(Object.entries({
     'Poniżej 26 lat na datę wypłaty (włącznie z 26. urodzinami), w limicie 85 528 zł rocznie i bez opodatkowania ryczałtem — status studenta NIE jest wymagany dla PIT Zero.',
   'Even when ZUS and PIT Zero conditions appear met, final take-home pay can be affected by PPK, voluntary sickness insurance, tax-deductible costs, or other income titles.':
     'Nawet gdy warunki ZUS i PIT Zero wydają się spełnione, na wynagrodzenie netto mogą wpływać PPK, dobrowolne ubezpieczenie chorobowe, koszty uzyskania przychodu lub inne tytuły dochodu.',
-  'no_flags_found does NOT mean an offer is safe or legally verified — it only means no configured flag, missing field, or unknown ZUS/PIT result was found.':
-    'no_flags_found NIE oznacza, że oferta jest bezpieczna lub zweryfikowana prawnie — oznacza jedynie brak skonfigurowanej flagi, braku pola lub nieznanego wyniku ZUS/PIT.',
-  'Info flags are included in flags and produce needs_review; they are notes to check, not legal verification.':
-    'Flagi informacyjne są uwzględnione i powodują needs_review; są to uwagi do sprawdzenia, nie weryfikacja prawna.',
+  'No flags found does NOT mean the offer is safe or legally verified — it only means no configured flag, missing field, or unknown ZUS/PIT result was found.':
+    'Brak wykrytych flag NIE oznacza, że oferta jest bezpieczna lub zweryfikowana prawnie — oznacza jedynie brak skonfigurowanej flagi, braku pola lub nieznanego wyniku ZUS/PIT.',
+  'Info flags are included in the findings and require review; they are notes to check, not legal verification.':
+    'Flagi informacyjne są uwzględnione w ustaleniach i wymagają weryfikacji; są to uwagi do sprawdzenia, nie weryfikacja prawna.',
   'Age at work: needs review': 'Wiek na dzień rozpoczęcia pracy: do weryfikacji',
   'Minor (<18)': 'Osoba niepełnoletnia (<18)',
   'Adult (18+)': 'Osoba pełnoletnia (18+)',
@@ -786,6 +852,58 @@ const PL_REPORT_LABELS = {
   isNonEmployeeContractor: 'Wykonawca, nie pracownik',
   isNonResidentFlatTax: 'Podatek zryczałtowany dla nierezydenta',
 };
+
+// Scholarship engine messages stay in English in the deterministic engine.
+// Translate them only at the UI boundary; source quotes never pass through
+// these maps or patterns.
+const PL_SCHOLARSHIP_TEXT = new Map(Object.entries({
+  'No application deadline found in the text. Confirm the closing date directly.':
+    'Nie znaleziono terminu składania wniosków w tekście. Potwierdź datę zamknięcia bezpośrednio w oficjalnym regulaminie.',
+  'Text has an education-status requirement. Enter educationStatus to compare.':
+    'Tekst zawiera wymóg dotyczący statusu edukacji. Podaj status edukacji, aby porównać.',
+  'Text appears to restrict this scholarship to university students.':
+    'Tekst wskazuje, że stypendium jest przeznaczone dla studentów studiów.',
+  'Text appears aimed at high school pupils.':
+    'Tekst jest skierowany do uczniów szkół średnich.',
+  'Text mentions an 18+ requirement. Enter ageYears to compare.':
+    'Tekst zawiera wymóg 18+. Podaj swój wiek, aby porównać.',
+  'Text mentions an 18+ requirement while your entered age is under 18.':
+    'Tekst zawiera wymóg 18+, a podany przez Ciebie wiek jest poniżej 18 lat.',
+  'Income criterion mentioned — verify the exact PLN/person limit in official regulations.':
+    'Wspomniano kryterium dochodowe — zweryfikuj dokładny limit PLN na osobę w oficjalnym regulaminie.',
+  'No flags found does NOT guarantee eligibility or an award — always read the official regulations.':
+    'Brak wykrytych flag NIE gwarantuje kwalifikowalności ani przyznania stypendium — zawsze przeczytaj oficjalny regulamin.',
+  'Local PLN Simulation (estimate only, separate from US college comparisons)':
+    'Lokalna symulacja PLN (szacunkowo, osobno od porównań studiów w USA)',
+}));
+
+function polishDayCount(value) {
+  const count = Number(value);
+  return count === 1 ? '1 dzień' : `${count} dni`;
+}
+
+const PL_SCHOLARSHIP_PATTERNS = [
+  [
+    /^Latest listed deadline \((\d{4}-\d{2}-\d{2})\) passed (\d+) day\(s\) ago\.$/,
+    (match) => `Ostatni wymieniony termin (${match[1]}) minął ${polishDayCount(match[2])} temu.`,
+  ],
+  [
+    /^Deadline \((\d{4}-\d{2}-\d{2})\) is in (\d+) day\(s\)\.$/,
+    (match) => {
+      const count = Number(match[2]);
+      if (count === 0) return `Termin (${match[1]}) upływa dziś.`;
+      return `Termin (${match[1]}) upływa za ${polishDayCount(match[2])}.`;
+    },
+  ],
+  [
+    /^Your entered GPA\/average \(([^)]+)\) is below the mentioned requirement \(([^)]+)\)\.$/,
+    (match) => `Twoja podana średnia/GPA (${match[1]}) jest niższa od wymaganej (${match[2]}).`,
+  ],
+  [
+    /^Scholarship mentions a minimum GPA\/average of ([^)]+)\. Enter yours to compare\.$/,
+    (match) => `Stypendium wymaga minimalnej średniej/GPA ${match[1]}. Podaj swoją średnią, aby porównać.`,
+  ],
+];
 
 function translateContextList(value, lang) {
   return value.split(', ').map((part) => {
@@ -884,9 +1002,12 @@ const PL_PERIOD_REPORT_PATTERNS = [
 ];
 
 const PL_DYNAMIC_PATTERNS = [
+  [/^Search query must be at most (\d+) characters\.$/, (m) => `Fraza wyszukiwania może mieć najwyżej ${m[1]} znaków.`],
+  [/^GradBuddy request failed \((\d+)\)\.$/, (m) => `Żądanie GradBuddy nie powiodło się (kod ${m[1]}).`],
+  [/^Firecrawl (?:search )?request failed \((\d+)\)\.$/, (m) => `Żądanie do Firecrawl nie powiodło się (kod ${m[1]}).`],
   [/^Invalid workDateMode: (.+)\.$/, (m) => `Nieprawidłowy workDateMode: ${m[1]}.`],
   [/ageYearsOnWorkDate \(([^)]+)\) conflicts with dateOfBirth \(([^)]+)\)\./, (m) =>
-    `ageYearsOnWorkDate (${m[1]}) jest sprzeczne z dateOfBirth (${m[2]}).`],
+    `Wiek podany (${m[1]}) nie zgadza się z wiekiem obliczonym z daty urodzenia (${m[2]}).`],
   [/Invalid educationStatus: (.+)\./, (m) => `Nieprawidłowy educationStatus: ${m[1]}.`],
   [/Unknown override field: (.+)\./, (m) => `Nieznane pole nadpisania: ${m[1]}.`],
   [/(.+) override must be omitted or null, not undefined\./, (m) =>
@@ -933,30 +1054,250 @@ const PL_DYNAMIC_PATTERNS = [
     `Ogłoszenie nazywa umowę ${translateReportLabel(m[1], lang)}, ale wspomina o stałym grafiku/nadzorze. Faktyczna organizacja pracy może przeważać nad nazwą umowy (${m[2]}).`],
 ];
 
-const DASHBOARD_TEXT_KEYS = new Map(
-  Object.entries(TRANSLATIONS.en)
-    .filter(([key, value]) => typeof value === 'string' && typeof TRANSLATIONS.pl[key] === 'string')
-    .map(([key, value]) => [value, key]),
-);
+const STATUS_LABEL_KEYS = {
+  no_flags_found: 'statusLabelNoFlags',
+  needs_review: 'statusLabelNeedsReview',
+  red_flags: 'statusLabelRedFlags',
+};
 
-// Dashboard messages are written in English at the call site for consistency
-// with the rest of the source. Translate exact UI messages at the boundary,
-// and use the existing report translator for engine validation messages.
+const PL_RULE_ID_LABELS = {
+  AGE_MIN_RESTRICTION_MISMATCH: 'Nieprawidłowy wymóg wieku',
+  AMBIGUOUS_CONTRACT_TYPE: 'Niejednoznaczny typ umowy',
+  MISSING_CONTRACT_TYPE: 'Brakuje typu umowy',
+  AMBIGUOUS_PAY_TYPE: 'Niejednoznaczny sposób wynagrodzenia',
+  MISSING_PAY: 'Brakuje wynagrodzenia',
+  AMBIGUOUS_GROSS_NET: 'Nieokreślone brutto/netto',
+  NET_RATE_CANNOT_COMPARE_DIRECTLY: 'Stawka netto wymaga przeliczenia',
+  MISSING_UOP_FTE: 'Brakuje wymiaru etatu',
+  BELOW_MIN_WAGE_HOURLY: 'Poniżej minimalnej stawki godzinowej',
+  RANGE_CROSSES_MIN_WAGE_HOURLY: 'Widełki przekraczają minimum godzinowe',
+  UOP_BELOW_MIN_WAGE_MONTHLY: 'Poniżej minimalnego wynagrodzenia miesięcznego',
+  UOP_RANGE_CROSSES_MIN_WAGE: 'Widełki wynagrodzenia przekraczają minimum',
+  UNSUPPORTED_CONTRACT_PAY_COMBINATION: 'Nieobsługiwana kombinacja umowy i wynagrodzenia',
+  UNKNOWN_WAGE_PERIOD: 'Nieznany okres wynagrodzenia',
+  WAGE_PERIOD_RESULTS_DIFFER: 'Różne wyniki dla okresów',
+  WORK_DATE_PERIOD_REVIEW: 'Data pracy wymaga weryfikacji',
+  WORK_DATE_AGE_REVIEW: 'Wiek wymaga weryfikacji',
+  DZIELO_NO_HOURLY_MIN: 'Umowa o dzieło — osobna zasada',
+  MIN_WAGE_COMMISSION_EXCEPTION: 'Wyjątek dla wynagrodzenia prowizyjnego',
+  STUDENT_STATUS_MISMATCH: 'Niezgodność statusu studenta',
+  MINOR_NIGHT_WORK_REVIEW: 'Praca nocna osoby niepełnoletniej',
+  UNPAID_TRIAL_CLAUSE: 'Niepłatny okres próbny',
+  UPFRONT_FEE_CLAUSE: 'Opłata przed rozpoczęciem pracy',
+  SUBSTANCE_OVER_TITLE_REVIEW: 'Rzeczywista organizacja pracy',
+  MISSING_DEADLINE: 'Brakuje terminu składania',
+  DEADLINE_PASSED: 'Termin minął',
+  DEADLINE_SOON: 'Termin zbliża się',
+  GPA_BELOW_REQUIREMENT: 'Średnia poniżej wymaganej',
+  INCOME_CRITERIA_CHECK: 'Sprawdź kryterium dochodowe',
+  MISSING_AGE: 'Brakuje wieku',
+  MISSING_EDUCATION_STATUS: 'Brakuje statusu edukacji',
+  MISSING_USER_GPA: 'Brakuje Twojej średniej',
+  SCHOLARSHIP_AGE_18_PLUS: 'Wymóg 18+',
+  SCHOLARSHIP_HIGH_SCHOOL_ONLY: 'Stypendium dla uczniów',
+  SCHOLARSHIP_UNIVERSITY_ONLY: 'Stypendium dla studentów',
+};
+
+const EN_RULE_ID_LABELS = {
+  AGE_MIN_RESTRICTION_MISMATCH: 'Age requirement mismatch',
+  AMBIGUOUS_CONTRACT_TYPE: 'Ambiguous contract type',
+  MISSING_CONTRACT_TYPE: 'Missing contract type',
+  AMBIGUOUS_PAY_TYPE: 'Ambiguous pay type',
+  MISSING_PAY: 'Missing pay',
+  AMBIGUOUS_GROSS_NET: 'Gross/net not specified',
+  NET_RATE_CANNOT_COMPARE_DIRECTLY: 'Net rate needs conversion',
+  MISSING_UOP_FTE: 'Missing FTE',
+  BELOW_MIN_WAGE_HOURLY: 'Below minimum hourly wage',
+  RANGE_CROSSES_MIN_WAGE_HOURLY: 'Pay range crosses hourly minimum',
+  UOP_BELOW_MIN_WAGE_MONTHLY: 'Below minimum monthly wage',
+  UOP_RANGE_CROSSES_MIN_WAGE: 'Salary range crosses minimum',
+  UNSUPPORTED_CONTRACT_PAY_COMBINATION: 'Unsupported contract/pay combination',
+  UNKNOWN_WAGE_PERIOD: 'Unknown wage period',
+  WAGE_PERIOD_RESULTS_DIFFER: 'Different wage-period results',
+  WORK_DATE_PERIOD_REVIEW: 'Work date needs review',
+  WORK_DATE_AGE_REVIEW: 'Age needs review',
+  DZIELO_NO_HOURLY_MIN: 'Dzielo has a separate rule',
+  MIN_WAGE_COMMISSION_EXCEPTION: 'Commission-only exception',
+  STUDENT_STATUS_MISMATCH: 'Student status mismatch',
+  MINOR_NIGHT_WORK_REVIEW: 'Night work for a minor',
+  UNPAID_TRIAL_CLAUSE: 'Unpaid trial period',
+  UPFRONT_FEE_CLAUSE: 'Upfront fee',
+  SUBSTANCE_OVER_TITLE_REVIEW: 'Actual work organization',
+  MISSING_DEADLINE: 'Missing application deadline',
+  DEADLINE_PASSED: 'Deadline passed',
+  DEADLINE_SOON: 'Deadline approaching',
+  GPA_BELOW_REQUIREMENT: 'GPA below requirement',
+  INCOME_CRITERIA_CHECK: 'Check income criterion',
+  MISSING_AGE: 'Missing age',
+  MISSING_EDUCATION_STATUS: 'Missing education status',
+  MISSING_USER_GPA: 'Missing your GPA',
+  SCHOLARSHIP_AGE_18_PLUS: '18+ requirement',
+  SCHOLARSHIP_HIGH_SCHOOL_ONLY: 'Scholarship for high school pupils',
+  SCHOLARSHIP_UNIVERSITY_ONLY: 'Scholarship for university students',
+};
+
+const EN_REPORT_LABELS = {
+  contractType: 'Contract type',
+  pay: 'Pay',
+  payType: 'Pay type',
+  grossNetExplicit: 'Gross / net',
+  redFlags: 'Errors',
+  reviewFlags: 'Needs review',
+  zusStatus: 'ZUS status',
+  pitStatus: 'PIT status',
+  status: 'Status',
+  uop: 'Employment contract',
+  zlecenie: 'Mandate contract',
+  dzielo: 'Specific-task contract',
+  b2b: 'B2B',
+  unknown: 'Unknown',
+  hourly: 'Hourly',
+  monthly: 'Monthly',
+  gross: 'Gross',
+  net: 'Net',
+  no_flags_found: 'No flags found',
+  needs_review: 'Needs review',
+  red_flags: 'Issues found',
+  typically_applies: 'Usually applies',
+  not_applicable_standalone: 'Not usually applicable on its own',
+  exempt_if_conditions_met: 'Exemption if conditions are met',
+  excluded_b2b: 'Excluded for B2B',
+  taxable_standard: 'Standard taxation',
+  flat_12_small_contract: 'Flat 12% (small contract)',
+  red_flag: 'Error',
+  review: 'Needs review',
+  info: 'Info',
+  payMin: 'Minimum pay',
+  payMax: 'Maximum pay',
+  weeklyHours: 'Hours per week',
+  uopFte: 'FTE (uop)',
+  commissionOnly: 'Commission only',
+  selfScheduled: 'Self-scheduled time and place',
+  overriddenFields: 'Overridden fields',
+  educationStatus: 'Education status',
+  ageYearsOnWorkDate: 'Age on work date',
+  workDate: 'Work start date',
+  workDateMode: 'Work start date mode',
+  workDateRange: 'Work start period',
+  dateOfBirth: 'Date of birth',
+  payoutDate: 'Expected payout date',
+  under26ForZus: 'Under 26 on the work start date (ZUS)',
+  under26ForPit: 'Under 26 on the expected payout date (PIT)',
+  annualQualifyingIncomeWithinLimit: 'Annual qualifying income within the limit',
+  singleContractUpTo200PLN: 'Single mandate contract up to 200 PLN gross',
+  isOwnEmployerOrBeneficiary: 'Is the contractor the same as your employer?',
+  isNonEmployeeContractor: 'Contractor, not an employee',
+  isNonResidentFlatTax: 'Flat tax for a non-resident',
+};
+
+export function translateStatus(value, lang = currentLang) {
+  const key = STATUS_LABEL_KEYS[value];
+  return key ? t(lang, key) : translateReportLabel(value, lang);
+}
+
+export function translateRuleId(value, lang = currentLang) {
+  if (typeof value !== 'string') return value;
+  const labels = lang === 'pl' ? PL_RULE_ID_LABELS : EN_RULE_ID_LABELS;
+  return labels[value] ?? value;
+}
+
+const DASHBOARD_TEXT_KEYS = new Map();
+const DASHBOARD_TEMPLATE_PATTERNS = [];
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function makeDashboardTemplate(template) {
+  const names = [];
+  let source = '';
+  let lastIndex = 0;
+  for (const match of template.matchAll(/\{([^{}]+)\}/g)) {
+    source += escapeRegExp(template.slice(lastIndex, match.index));
+    names.push(match[1]);
+    source += '(.*?)';
+    lastIndex = match.index + match[0].length;
+  }
+  source += escapeRegExp(template.slice(lastIndex));
+  return { regex: new RegExp(`^${source}$`), names };
+}
+
+// Accept both language directions. A status can be rendered before a language
+// switch, so English and Polish values must both resolve to the same key.
+for (const [key, english] of Object.entries(TRANSLATIONS.en)) {
+  const polish = TRANSLATIONS.pl[key];
+  if (typeof english !== 'string' || typeof polish !== 'string') continue;
+  DASHBOARD_TEXT_KEYS.set(english, key);
+  DASHBOARD_TEXT_KEYS.set(polish, key);
+  if (/\{[^{}]+\}/.test(english) || /\{[^{}]+\}/.test(polish)) {
+    DASHBOARD_TEMPLATE_PATTERNS.push({
+      key,
+      templates: [makeDashboardTemplate(english), makeDashboardTemplate(polish)],
+    });
+  }
+}
+
+function dashboardTemplateValues(names, match, lang) {
+  const values = {};
+  names.forEach((name, index) => {
+    const value = match[index + 1];
+    const key = DASHBOARD_TEXT_KEYS.get(value);
+    values[name] = key ? t(lang, key) : value;
+  });
+  return values;
+}
+
+function interpolateDashboardTemplate(template, values) {
+  return Object.entries(values).reduce(
+    (result, [name, value]) => result.replaceAll(`{${name}}`, value),
+    template,
+  );
+}
+
+export function dashboardTextKey(value) {
+  return typeof value === 'string' ? DASHBOARD_TEXT_KEYS.get(value) || null : null;
+}
+
 export function translateDashboardText(value, lang = currentLang) {
-  if (lang !== 'pl' || typeof value !== 'string') return value;
+  if (typeof value !== 'string') return value;
+  const statusKey = STATUS_LABEL_KEYS[value];
+  if (statusKey) return t(lang, statusKey);
   const key = DASHBOARD_TEXT_KEYS.get(value);
-  if (key) return t('pl', key);
-  return translateReportText(value, 'pl');
+  if (key) return t(lang, key);
+  for (const { key: templateKey, templates } of DASHBOARD_TEMPLATE_PATTERNS) {
+    for (const template of templates) {
+      const match = value.match(template.regex);
+      if (!match) continue;
+      const values = dashboardTemplateValues(template.names, match, lang);
+      return interpolateDashboardTemplate(t(lang, templateKey), values);
+    }
+  }
+  return lang === 'pl' ? translateReportText(value, 'pl') : value;
 }
 
 export function translateReportLabel(value, lang = currentLang) {
-  if (lang !== 'pl' || typeof value !== 'string') return value;
-  return PL_REPORT_LABELS[value] ?? value;
+  if (typeof value !== 'string') return value;
+  if (lang === 'pl') return PL_REPORT_LABELS[value] ?? value;
+  return EN_REPORT_LABELS[value] ?? value;
 }
 
 export function translateReportText(value, lang = currentLang) {
-  if (lang !== 'pl' || typeof value !== 'string') return value;
+  if (typeof value !== 'string') return value;
+  if (lang === 'en') {
+    if (EN_REPORT_TEXT.has(value)) return EN_REPORT_TEXT.get(value);
+    const ageConflict = value.match(/^ageYearsOnWorkDate \(([^)]+)\) conflicts with dateOfBirth \(([^)]+)\)\.$/);
+    if (ageConflict) {
+      return `The entered age (${ageConflict[1]}) does not match the age calculated from your date of birth (${ageConflict[2]}).`;
+    }
+    return value;
+  }
+  if (lang !== 'pl') return value;
   if (PL_REPORT_TEXT.has(value)) return PL_REPORT_TEXT.get(value);
+  if (PL_SCHOLARSHIP_TEXT.has(value)) return PL_SCHOLARSHIP_TEXT.get(value);
+  for (const [pattern, replacement] of PL_SCHOLARSHIP_PATTERNS) {
+    const match = value.match(pattern);
+    if (match) return replacement(match, lang);
+  }
   for (const [pattern, replacement] of PL_PERIOD_REPORT_PATTERNS) {
     const match = value.match(pattern);
     if (match) {

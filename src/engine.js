@@ -1374,8 +1374,8 @@ export function evaluateOffer(input, rules) {
 
   const deductionNotes = [
     'Even when ZUS and PIT Zero conditions appear met, final take-home pay can be affected by PPK, voluntary sickness insurance, tax-deductible costs, or other income titles.',
-    'no_flags_found does NOT mean an offer is safe or legally verified — it only means no configured flag, missing field, or unknown ZUS/PIT result was found.',
-    'Info flags are included in flags and produce needs_review; they are notes to check, not legal verification.',
+    'No flags found does NOT mean the offer is safe or legally verified — it only means no configured flag, missing field, or unknown ZUS/PIT result was found.',
+    'Info flags are included in the findings and require review; they are notes to check, not legal verification.',
   ];
 
   return {
