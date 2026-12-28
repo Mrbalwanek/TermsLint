@@ -94,10 +94,22 @@ async function loadRules() {
   return rulesData;
 }
 
+function asText(value, fallback = '') {
+  if (typeof value === 'string') return value;
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => asText(item, fallback)).filter(Boolean).join(' ');
+  }
+  if (typeof value.message === 'string') return value.message;
+  if (typeof value.error === 'string') return value.error;
+  return fallback;
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = String(text);
+  if (text !== undefined && text !== null) node.textContent = asText(text);
   return node;
 }
 
@@ -452,7 +464,8 @@ function renderErrors(errors) {
   const box = el('div', 'error-box');
   box.appendChild(el('strong', null, tr('validationErrorTitle')));
   const list = el('ul');
-  for (const error of errors) list.appendChild(el('li', null, localizedText(error)));
+  const items = Array.isArray(errors) ? errors : [errors];
+  for (const error of items) list.appendChild(el('li', null, localizedText(error)));
   box.appendChild(list);
   resultsEl.append(box, buildCompareSection());
 }
@@ -469,7 +482,7 @@ function localized(value) {
 }
 
 function localizedText(value) {
-  return translateReportText(value, getLang());
+  return translateReportText(asText(value, 'Unknown error.'), getLang());
 }
 
 function buildEmployerMessageSection(result) {
@@ -946,7 +959,7 @@ form.addEventListener('submit', async (event) => {
     renderResult(result);
     if (saveEnabled) saveCurrentResult(result);
   } catch (error) {
-    renderErrors([error.message || tr('validationErrorTitle')]);
+    renderErrors([asText(error, tr('validationErrorTitle'))]);
   }
 });
 

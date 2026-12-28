@@ -118,7 +118,7 @@
     </header>
 
     <main class="page">
-      <nav class="module-tabs" role="tablist" aria-label="TermsLint modules">
+      <nav class="module-tabs" role="tablist" aria-label="TermsLint modules" data-lang-aria="modulesAria">
         <button
           type="button"
           id="tab-offer"
@@ -127,6 +127,7 @@
           aria-selected="true"
           aria-controls="module-offer"
           data-module-tab="offer"
+          data-lang-text="tabOffer"
         >Job Offers</button>
         <button
           type="button"
@@ -137,6 +138,7 @@
           aria-controls="module-scholarships"
           data-module-tab="scholarships"
           tabindex="-1"
+          data-lang-text="tabScholarships"
         >Scholarships</button>
         <button
           type="button"
@@ -147,6 +149,7 @@
           aria-controls="module-college"
           data-module-tab="college"
           tabindex="-1"
+          data-lang-text="tabCollege"
         >US College Plan</button>
       </nav>
 
@@ -253,12 +256,12 @@
               </form>
               <p id="public-url-status" class="dashboard-status" aria-live="polite"></p>
               <div id="public-url-result" class="dashboard-result" hidden>
-                <a id="public-url-source" class="dashboard-link" target="_blank" rel="noopener noreferrer" hidden>Open official source</a>
-                <label for="public-url-text">Fetched text</label>
+                <a id="public-url-source" class="dashboard-link" target="_blank" rel="noopener noreferrer" data-lang-text="openOfficialSource" hidden>Open official source</a>
+                <label for="public-url-text" data-lang-text="fetchedTextLabel">Fetched text</label>
                 <textarea id="public-url-text" rows="8" readonly></textarea>
                 <div class="dashboard-actions">
-                  <button type="button" id="use-offer-text" class="btn btn-secondary">Use in Job Offers</button>
-                  <button type="button" id="use-url-text" class="btn btn-secondary">Use in Scholarships</button>
+                  <button type="button" id="use-offer-text" class="btn btn-secondary" data-lang-text="useInJobOffers">Use in Job Offers</button>
+                  <button type="button" id="use-url-text" class="btn btn-secondary" data-lang-text="useInScholarships">Use in Scholarships</button>
                 </div>
               </div>
             </div>
@@ -519,8 +522,8 @@
         hidden
       >
         <div class="dashboard-panel-heading">
-          <h2>Scholarships</h2>
-          <p>Search, paste a public link, or enter the regulations. You’ll see the deadline, required documents and a separate Local PLN Simulation.</p>
+          <h2 data-lang-text="scholarshipsTitle">Scholarships</h2>
+          <p data-lang-text="scholarshipsIntro">Search, paste a public link, or enter the regulations. You’ll see the deadline, required documents and a separate Local PLN Simulation.</p>
         </div>
         <div class="source-guide">
           <h3 data-lang-text="sourceGuideTitle">Choose one source</h3>
@@ -616,34 +619,34 @@
             <h3 id="scholarship-text-title" data-lang-text="sourceTextTitle">Paste text manually</h3>
             <p data-lang-text="scholarshipTextHint">Paste the scholarship content directly below.</p>
             <label for="scholarship-text" data-lang-text="scholarshipTextLabel">Scholarship text</label>
-            <textarea id="scholarship-text" rows="10" placeholder="Paste the scholarship regulations or announcement here..."></textarea>
+            <textarea id="scholarship-text" rows="10" placeholder="Paste the scholarship regulations or announcement here..." data-lang-placeholder="scholarshipTextPlaceholder"></textarea>
           </section>
           <div class="dashboard-grid">
-            <label for="scholarship-today">Today (YYYY-MM-DD)
+            <label for="scholarship-today"><span data-lang-text="scholarshipTodayLabel">Today (YYYY-MM-DD)</span>
               <input id="scholarship-today" type="date" required />
             </label>
-            <label for="scholarship-age">Your age (optional)
+            <label for="scholarship-age"><span data-lang-text="scholarshipAgeLabel">Your age (optional)</span>
               <input id="scholarship-age" type="number" min="0" step="1" placeholder="e.g. 20" />
             </label>
-            <label for="scholarship-gpa">Your GPA / average (optional)
+            <label for="scholarship-gpa"><span data-lang-text="scholarshipGpaLabel">Your GPA / average (optional)</span>
               <input id="scholarship-gpa" type="number" min="0" step="0.01" placeholder="e.g. 4.2" />
             </label>
-            <label for="scholarship-education">Education status
+            <label for="scholarship-education"><span data-lang-text="scholarshipEducationLabel">Education status</span>
               <select id="scholarship-education">
-                <option value="unknown">Not selected</option>
-                <option value="high_school">High school / technical school student</option>
-                <option value="university_student">University student</option>
-                <option value="phd_or_postgrad">PhD / postgraduate studies</option>
-                <option value="gap_between_degrees">Break between degrees</option>
-                <option value="not_a_student">Not studying</option>
+                <option value="unknown" data-lang-text="educationUnknown">Not selected</option>
+                <option value="high_school" data-lang-text="educationHighSchool">High school / technical school student</option>
+                <option value="university_student" data-lang-text="educationUniversity">University student</option>
+                <option value="phd_or_postgrad" data-lang-text="educationPhd">PhD / postgraduate studies</option>
+                <option value="gap_between_degrees" data-lang-text="educationGap">Break between degrees</option>
+                <option value="not_a_student" data-lang-text="educationNotStudent">Not studying</option>
               </select>
             </label>
-            <label for="scholarship-months">PLN simulation months
+            <label for="scholarship-months"><span data-lang-text="scholarshipMonthsLabel">PLN simulation months</span>
               <input id="scholarship-months" type="number" min="1" step="1" value="10" required />
             </label>
           </div>
           <div class="dashboard-actions">
-            <button type="submit" class="btn btn-primary">Evaluate scholarship</button>
+            <button type="submit" class="btn btn-primary" data-lang-text="evaluateScholarship">Evaluate scholarship</button>
           </div>
         </form>
         <p id="scholarship-status" class="dashboard-status" aria-live="polite"></p>
@@ -659,52 +662,52 @@
         hidden
       >
         <div class="dashboard-panel-heading">
-          <h2>US College Plan</h2>
-          <p class="module-separation">A separate US college comparison with GradBuddy. It does not use Polish pay or scholarship data.</p>
-          <p>Choose an example university or enter your own details.</p>
+          <h2 data-lang-text="collegeTitle">US College Plan</h2>
+          <p class="module-separation" data-lang-text="collegeSeparation">A separate US college comparison with GradBuddy. It does not use Polish pay or scholarship data.</p>
+          <p data-lang-text="collegeChoose">Choose an example university or enter your own details.</p>
         </div>
         <form id="gradbuddy-form" class="dashboard-form">
           <div class="dashboard-grid">
-            <label for="gb-college-preset" class="dashboard-field-wide">Example universities
+            <label for="gb-college-preset" class="dashboard-field-wide"><span data-lang-text="exampleUniversities">Example universities</span>
               <select id="gb-college-preset">
                 <option value="174066">University of Minnesota–Twin Cities — 174066</option>
                 <option value="173045">Augsburg University — 173045</option>
                 <option value="173258">Carleton College — 173258</option>
                 <option value="173902">Macalester College — 173902</option>
-                <option value="custom">Other university / custom ID</option>
+                <option value="custom" data-lang-text="otherUniversity">Other university / custom ID</option>
               </select>
             </label>
-            <label for="gb-college">College ID
+            <label for="gb-college"><span data-lang-text="collegeIdLabel">College ID</span>
               <input id="gb-college" type="number" min="1" step="1" value="174066" required />
-              <span class="field-hint">University identifier. Choose an example or enter your own ID.</span>
+              <span class="field-hint" data-lang-text="collegeIdHint">University identifier. Choose an example or enter your own ID.</span>
             </label>
-            <label for="gb-major">Major
+            <label for="gb-major"><span data-lang-text="majorLabel">Major</span>
               <input id="gb-major" type="text" value="Economics" required />
             </label>
-            <label for="gb-degree-type">Degree type
+            <label for="gb-degree-type"><span data-lang-text="degreeTypeLabel">Degree type</span>
               <input id="gb-degree-type" type="text" value="bachelors" required />
             </label>
-            <label for="gb-state">State
+            <label for="gb-state"><span data-lang-text="stateLabel">State</span>
               <input id="gb-state" type="text" value="MN" minlength="2" maxlength="2" required />
             </label>
-            <label for="gb-family-income">Family income (USD)
+            <label for="gb-family-income"><span data-lang-text="familyIncomeLabel">Family income (USD)</span>
               <input id="gb-family-income" type="number" min="0" step="0.01" value="48000" required />
             </label>
-            <label for="gb-parent-contribution">Parent contribution (USD)
+            <label for="gb-parent-contribution"><span data-lang-text="parentContributionLabel">Parent contribution (USD)</span>
               <input id="gb-parent-contribution" type="number" min="0" step="0.01" value="2500" required />
             </label>
           </div>
           <div class="dashboard-actions">
-            <button type="submit" class="btn btn-primary">Get US college plan</button>
+            <button type="submit" class="btn btn-primary" data-lang-text="getCollegePlan">Get US college plan</button>
           </div>
         </form>
         <p id="gradbuddy-status" class="dashboard-status" aria-live="polite"></p>
         <div id="gradbuddy-result" class="dashboard-result" aria-live="polite" hidden>
-          <h3 id="gradbuddy-title">Your US college plan</h3>
+          <h3 id="gradbuddy-title" data-lang-text="yourCollegePlan">Your US college plan</h3>
           <div id="gradbuddy-summary" class="dashboard-summary"></div>
           <div id="gradbuddy-link" class="dashboard-link"></div>
           <details class="dashboard-technical-details">
-            <summary>Additional details</summary>
+            <summary data-lang-text="additionalDetails">Additional details</summary>
             <pre id="gradbuddy-json"></pre>
           </details>
         </div>

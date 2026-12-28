@@ -1,12 +1,35 @@
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
 import { initSourcePickers, setSourceMethod } from './sourcePicker.js';
+import { getLang, t, translateDashboardText } from './languages.js';
 
 const byId = (id) => document.getElementById(id);
+
+function asText(value, fallback = '') {
+  if (typeof value === 'string') return value;
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => asText(item, fallback)).filter(Boolean).join(' ');
+  }
+  if (typeof value.message === 'string') return value.message;
+  if (typeof value.error === 'string') return value.error;
+  return fallback;
+}
+
+function tr(key, values = {}) {
+  const text = t(getLang(), key);
+  return Object.entries(values).reduce(
+    (result, [name, value]) => result.replaceAll(`{${name}}`, asText(value)),
+    text,
+  );
+}
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = String(text);
+  if (text !== undefined && text !== null) {
+    node.textContent = translateDashboardText(asText(text));
+  }
   return node;
 }
 
@@ -15,7 +38,7 @@ function clear(node) {
 }
 
 function setStatus(node, message, kind = '') {
-  node.textContent = message;
+  node.textContent = translateDashboardText(asText(message, 'Unknown error.'));
   node.classList.remove('is-error', 'is-success');
   if (kind) node.classList.add(`is-${kind}`);
 }
@@ -63,7 +86,8 @@ async function requestPublicUrl(url) {
   });
   const data = await readJson(response);
   if (!response.ok || !data?.ok) {
-    throw new Error(data?.error || `Could not fetch the public link (${response.status}).`);
+    const fallback = tr('fetchPublicLinkStatusError', { status: response.status });
+    throw new Error(asText(data?.error, fallback));
   }
   if (typeof data.rawText !== 'string' || !data.rawText.trim()) {
     throw new Error('The page returned no readable text. Paste it manually instead.');
@@ -79,7 +103,8 @@ async function requestWebSearch(query) {
   });
   const data = await readJson(response);
   if (!response.ok || !data?.ok) {
-    throw new Error(data?.error || `Could not search the web (${response.status}).`);
+    const fallback = tr('fetchWebSearchStatusError', { status: response.status });
+    throw new Error(asText(data?.error, fallback));
   }
   if (!Array.isArray(data.results)) {
     throw new Error('The search returned an invalid response.');
@@ -172,7 +197,7 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       setStatus(
         status,
         results.length
-          ? `${results.length} result(s). Choose Load & check.`
+          ? tr('resultCount', { count: results.length })
           : 'No safe results found.',
         results.length ? 'success' : '',
       );
@@ -345,14 +370,20 @@ scholarshipUrlForm.addEventListener('submit', async (event) => {
 
 function renderScholarshipErrors(errors) {
   clear(scholarshipResult);
-  scholarshipResult.appendChild(make('p', null, (errors || ['Evaluation could not be completed.']).join(' ')));
+  const items = Array.isArray(errors) ? errors : [errors || 'Evaluation could not be completed.'];
+  const message = items
+    .map((error) => asText(error, 'Evaluation could not be completed.'))
+    .join(' ');
+  scholarshipResult.appendChild(make('p', null, message));
   scholarshipResult.hidden = false;
   setStatus(scholarshipStatus, 'Could not evaluate the scholarship. Check the highlighted input.', 'error');
 }
 
 function renderScholarship(result) {
   clear(scholarshipResult);
-  const title = make('h3', null, `Scholarship report: ${result.status}`);
+  const title = make('h3', null, tr('scholarshipReportTitle', {
+    status: translateDashboardText(result.status),
+  }));
   scholarshipResult.appendChild(title);
 
   const summary = make('div', 'dashboard-summary');
@@ -360,7 +391,9 @@ function renderScholarship(result) {
     ['Status', result.status],
     ['Next deadline', result.deadlineSummary?.nextDeadline || 'Not found'],
     ['Days left', result.deadlineSummary?.daysLeft ?? '—'],
-    ['Missing context', result.missingFields.length ? result.missingFields.join(', ') : 'None'],
+    ['Missing context', result.missingFields.length
+      ? result.missingFields.map((field) => translateDashboardText(field)).join(', ')
+      : 'None'],
   ];
   for (const [label, value] of summaryItems) {
     const item = make('div', 'dashboard-summary-item');
@@ -374,8 +407,11 @@ function renderScholarship(result) {
     const simulation = result.localSimulation;
     const box = make('section', 'dashboard-summary-item');
     box.appendChild(make('strong', null, 'Local PLN Simulation (estimate only)'));
-    box.appendChild(make('span', null,
-      `${simulation.monthlyPLN} PLN/month × ${simulation.months} months = ${simulation.estimatedTotalPLN} PLN. Separate from US college comparisons.`));
+    box.appendChild(make('span', null, tr('localSimulationSummary', {
+      monthlyPLN: simulation.monthlyPLN,
+      months: simulation.months,
+      estimatedTotalPLN: simulation.estimatedTotalPLN,
+    })));
     scholarshipResult.appendChild(box);
   }
 
@@ -423,16 +459,18 @@ byId('scholarship-form').addEventListener('submit', (event) => {
       const raw = byId(id).value.trim();
       if (raw === '') return undefined;
       const value = Number(raw);
-      if (!Number.isFinite(value) || value < 0) throw new Error(`${label} must be a non-negative number.`);
+      if (!Number.isFinite(value) || value < 0) {
+        throw new Error(tr('nonNegativeNumberError', { label }));
+      }
       return value;
     };
-    const ageYears = optionalNumber('scholarship-age', 'Age');
-    const gpa = optionalNumber('scholarship-gpa', 'GPA');
+    const ageYears = optionalNumber('scholarship-age', tr('ageShort'));
+    const gpa = optionalNumber('scholarship-gpa', tr('gpaShort'));
     if (ageYears !== undefined) context.ageYears = ageYears;
     if (gpa !== undefined) context.gpa = gpa;
     const monthsCount = Number(byId('scholarship-months').value);
     if (!Number.isFinite(monthsCount) || monthsCount <= 0) {
-      throw new Error('PLN simulation months must be greater than zero.');
+      throw new Error(tr('monthsPositiveError'));
     }
     context.monthsCount = monthsCount;
 
@@ -477,7 +515,9 @@ function renderGradbuddy(data) {
   const fallbackTitle = data.outcome?.kind === 'no-plan'
     ? 'No matching plan found'
     : 'Your US college plan is ready';
-  byId('gradbuddy-title').textContent = explanation?.title || fallbackTitle;
+  byId('gradbuddy-title').textContent = translateDashboardText(
+    asText(explanation?.title, fallbackTitle),
+  );
   if (explanation?.lead) summary.appendChild(make('p', null, explanation.lead));
 
   const formatUsd = (value) => new Intl.NumberFormat('en-US', {
@@ -550,7 +590,8 @@ gradbuddyForm.addEventListener('submit', async (event) => {
     });
     const data = await readJson(response);
     if (!response.ok || !data?.ok) {
-      throw new Error(data?.error || `GradBuddy request failed (${response.status}).`);
+      const fallback = tr('gradbuddyRequestError', { status: response.status });
+      throw new Error(asText(data?.error, fallback));
     }
     renderGradbuddy(data);
     setStatus(gradbuddyStatus, 'Your US college plan is ready. Review the result and the official link.', 'success');
