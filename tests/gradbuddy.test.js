@@ -170,3 +170,66 @@ test('POST /api/gradbuddy-plan rejects an oversized upstream response', async ()
     assert.equal((await res.json()).error, 'GradBuddy response was too large.');
   });
 });
+
+test('POST /api/gradbuddy-plan does not turn an upstream error into ok: true', async () => {
+  for (const payload of [
+    { ok: false, error: 'secret upstream detail' },
+    { success: false, error: 'secret upstream detail' },
+  ]) {
+    const gradbuddyFetchImpl = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify(payload),
+    });
+    await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
+      const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+      assert.equal(res.status, 502);
+      const data = await res.json();
+      assert.equal(data.ok, false);
+      assert.equal(data.error, 'GradBuddy returned an error response.');
+      assert.equal(JSON.stringify(data).includes('secret upstream detail'), false);
+    });
+  }
+});
+
+test('POST /api/gradbuddy-plan rejects non-HTTPS and malformed link URLs', async () => {
+  for (const url of ['javascript:alert(1)', 'http://example.com/plan', 'not a URL']) {
+    const gradbuddyFetchImpl = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        ...planResponse,
+        link: { ...planResponse.link, url },
+      }),
+    });
+    await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
+      const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+      assert.equal(res.status, 502);
+      const data = await res.json();
+      assert.equal(data.ok, false);
+      assert.equal(data.error, 'GradBuddy returned an invalid response.');
+      assert.equal(JSON.stringify(data).includes(url), false);
+    });
+  }
+});
+
+test('POST /api/gradbuddy-plan checks Content-Length before reading the response', async () => {
+  let responseRead = false;
+  const gradbuddyFetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    headers: {
+      get: (name) => name === 'content-length' ? '1000001' : null,
+    },
+    text: async () => {
+      responseRead = true;
+      return '{}';
+    },
+  });
+  await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
+    const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+    assert.equal(res.status, 422);
+    assert.equal((await res.json()).error, 'GradBuddy response was too large.');
+  });
+  assert.equal(responseRead, false);
+});

@@ -14,7 +14,6 @@ const GRADBUDDY_PLAN_URL = 'https://plan.gradbuddy.io/v1/plan';
 const MAX_GRADBUDDY_RESPONSE_CHARS = 1_000_000;
 
 const BLOCKED_LOGIN_HOSTS = ['facebook.com', 'fb.com', 'instagram.com', 'linkedin.com'];
-const STATIC_DIRECTORIES = ['public', 'src', 'rules'];
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -343,6 +342,12 @@ function validateGradbuddyBody(body) {
 }
 
 async function readGradbuddyPayload(response) {
+  const contentLengthHeader = response.headers?.get?.('content-length');
+  const contentLength = contentLengthHeader == null ? NaN : Number(contentLengthHeader);
+  if (Number.isFinite(contentLength) && contentLength > MAX_GRADBUDDY_RESPONSE_CHARS) {
+    throw new Error('GRADBUDDY_RESPONSE_TOO_LARGE');
+  }
+
   if (typeof response.text === 'function') {
     const text = await response.text();
     if (text.length > MAX_GRADBUDDY_RESPONSE_CHARS) {
@@ -350,7 +355,38 @@ async function readGradbuddyPayload(response) {
     }
     return JSON.parse(text || '{}');
   }
-  return response.json();
+
+  const payload = await response.json();
+  const serialized = JSON.stringify(payload);
+  if (typeof serialized === 'string' && serialized.length > MAX_GRADBUDDY_RESPONSE_CHARS) {
+    throw new Error('GRADBUDDY_RESPONSE_TOO_LARGE');
+  }
+  return payload;
+}
+
+function validateGradbuddyResponse(payload) {
+  if (!isPlainObject(payload)) {
+    return { ok: false, error: 'GradBuddy returned an invalid response.' };
+  }
+  if (payload.ok === false || payload.success === false) {
+    return { ok: false, error: 'GradBuddy returned an error response.' };
+  }
+
+  if (payload.link !== undefined && payload.link !== null) {
+    if (!isPlainObject(payload.link) || typeof payload.link.url !== 'string') {
+      return { ok: false, error: 'GradBuddy returned an invalid response.' };
+    }
+    try {
+      const linkUrl = new URL(payload.link.url);
+      if (linkUrl.protocol !== 'https:') {
+        return { ok: false, error: 'GradBuddy returned an invalid response.' };
+      }
+    } catch {
+      return { ok: false, error: 'GradBuddy returned an invalid response.' };
+    }
+  }
+
+  return { ok: true };
 }
 
 export function createAppServer({
@@ -411,8 +447,9 @@ export function createAppServer({
           }
 
           const payload = await readGradbuddyPayload(response);
-          if (!isPlainObject(payload)) {
-            sendJson(res, 502, { ok: false, error: 'GradBuddy returned an invalid response.' });
+          const validation = validateGradbuddyResponse(payload);
+          if (!validation.ok) {
+            sendJson(res, 502, { ok: false, error: validation.error });
             return;
           }
           // Preserve GradBuddy's versioned response fields for the US comparison UI.
