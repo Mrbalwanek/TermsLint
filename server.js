@@ -10,6 +10,8 @@ const MAX_BODY_BYTES = 16 * 1024;
 const MAX_MARKDOWN_CHARS = 1_000_000;
 const FETCH_TIMEOUT_MS = 15_000;
 const DNS_TIMEOUT_MS = 5_000;
+const GRADBUDDY_PLAN_URL = 'https://plan.gradbuddy.io/v1/plan';
+const MAX_GRADBUDDY_RESPONSE_CHARS = 1_000_000;
 
 const BLOCKED_LOGIN_HOSTS = ['facebook.com', 'fb.com', 'instagram.com', 'linkedin.com'];
 const STATIC_DIRECTORIES = ['public', 'src', 'rules'];
@@ -313,12 +315,52 @@ async function readFirecrawlPayload(response) {
   return response.json();
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validateGradbuddyBody(body) {
+  if (!isPlainObject(body) || !isPlainObject(body.person)) {
+    return { ok: false, error: 'Expected a JSON object with a person object.' };
+  }
+  const allowedTopLevelKeys = new Set(['person', 'partner']);
+  if (Object.keys(body).some((key) => !allowedTopLevelKeys.has(key))) {
+    return { ok: false, error: 'Only person and optional partner are allowed at the top level.' };
+  }
+  if (body.partner !== undefined) {
+    if (
+      typeof body.partner !== 'string'
+      || body.partner.trim() === ''
+      || body.partner.trim().length > 100
+    ) {
+      return { ok: false, error: 'partner must be a non-empty string of at most 100 characters.' };
+    }
+  }
+
+  const payload = { person: body.person };
+  if (body.partner !== undefined) payload.partner = body.partner.trim();
+  return { ok: true, payload };
+}
+
+async function readGradbuddyPayload(response) {
+  if (typeof response.text === 'function') {
+    const text = await response.text();
+    if (text.length > MAX_GRADBUDDY_RESPONSE_CHARS) {
+      throw new Error('GRADBUDDY_RESPONSE_TOO_LARGE');
+    }
+    return JSON.parse(text || '{}');
+  }
+  return response.json();
+}
+
 export function createAppServer({
   apiKey = process.env.FIRECRAWL_API_KEY || '',
   fetchImpl = globalThis.fetch,
   lookupImpl = dns.lookup,
   fetchTimeoutMs = FETCH_TIMEOUT_MS,
   lookupTimeoutMs = DNS_TIMEOUT_MS,
+  gradbuddyFetchImpl = globalThis.fetch,
+  gradbuddyTimeoutMs = FETCH_TIMEOUT_MS,
 } = {}) {
   return http.createServer(async (req, res) => {
     try {
@@ -326,6 +368,67 @@ export function createAppServer({
 
       if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
         sendJson(res, 200, { ok: true, firecrawlConfigured: Boolean(apiKey) });
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/gradbuddy-plan') {
+        let body;
+        try {
+          body = await readJsonBody(req);
+        } catch (error) {
+          const tooLarge = error.message === 'PAYLOAD_TOO_LARGE';
+          sendJson(res, tooLarge ? 413 : 400, {
+            ok: false,
+            error: tooLarge ? 'Request body too large.' : 'Invalid JSON body.',
+          });
+          return;
+        }
+
+        const check = validateGradbuddyBody(body);
+        if (!check.ok) {
+          sendJson(res, 400, { ok: false, error: check.error });
+          return;
+        }
+
+        try {
+          const response = await gradbuddyFetchImpl(GRADBUDDY_PLAN_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify(check.payload),
+            signal: AbortSignal.timeout(gradbuddyTimeoutMs),
+            redirect: 'error',
+          });
+
+          if (!response.ok) {
+            sendJson(res, 502, {
+              ok: false,
+              error: `GradBuddy request failed (${response.status}).`,
+            });
+            return;
+          }
+
+          const payload = await readGradbuddyPayload(response);
+          if (!isPlainObject(payload)) {
+            sendJson(res, 502, { ok: false, error: 'GradBuddy returned an invalid response.' });
+            return;
+          }
+          // Preserve GradBuddy's versioned response fields for the US comparison UI.
+          sendJson(res, 200, { ...payload, ok: true });
+        } catch (error) {
+          const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+          const tooLarge = error.message === 'GRADBUDDY_RESPONSE_TOO_LARGE';
+          sendJson(res, timedOut ? 504 : tooLarge ? 422 : 502, {
+            ok: false,
+            error: timedOut
+              ? 'Timed out fetching plan via GradBuddy.'
+              : tooLarge
+                ? 'GradBuddy response was too large.'
+                : 'Could not fetch plan via GradBuddy.',
+          });
+        }
         return;
       }
 
