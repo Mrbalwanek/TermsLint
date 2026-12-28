@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TermsLint — Job Offer Rule Checker (PL)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-name">TermsLint</span>
+          <span class="brand-tag">PL · 2026/2027</span>
+        </div>
+        <div class="topbar-note">
+          Decision support for everyday use — not legal, tax, or financial advice.
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="sheet" aria-labelledby="input-heading">
+        <div class="sheet-header">
+          <h1 id="input-heading" class="sheet-title">Offer Input</h1>
+          <p class="sheet-subtitle">Runs locally in browser. Nothing is uploaded.</p>
+        </div>
+
+        <form id="offer-form" novalidate>
+          <div class="field">
+            <label class="field-label" for="rawText">Job offer text (Polish or English)</label>
+            <textarea
+              id="rawText"
+              class="offer-textarea"
+              placeholder="Paste the job listing text here, e.g. Umowa zlecenie, 31,40 zł brutto/h, 12 godzin tygodniowo..."
+            ></textarea>
+            <div class="samples" aria-label="Synthetic test examples">
+              <span class="samples-label">Synthetic test examples:</span>
+              <button type="button" class="sample-btn" data-sample="rate2026">31.40 PLN/h (2026 vs 2027)</button>
+              <button type="button" class="sample-btn" data-sample="range">30–35 PLN/h range</button>
+              <button type="button" class="sample-btn" data-sample="minor">18+ / night shift / trial</button>
+              <button type="button" class="sample-btn" data-sample="vague">Incomplete post</button>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label class="field-label" for="workDate">Planned work date</label>
+              <input id="workDate" class="control control-mono" type="date" value="2027-01-05" required />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="ageYears">Age on work date</label>
+              <input id="ageYears" class="control control-mono" type="number" min="13" max="99" placeholder="e.g. 17" />
+              <p class="field-hint">Or enter Date of Birth below.</p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="educationStatus">Education status</label>
+              <select id="educationStatus" class="control">
+                <option value="unknown">Select status...</option>
+                <option value="high_school">High school pupil (liceum / technikum)</option>
+                <option value="university_student">University student</option>
+                <option value="phd_or_postgrad">PhD / postgraduate</option>
+                <option value="gap_between_degrees">Gap between degrees</option>
+                <option value="not_a_student">Not a student</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="isOwnEmployer">Own uop employer / beneficiary?</label>
+              <select id="isOwnEmployer" class="control">
+                <option value="null">Not specified</option>
+                <option value="false">No — separate entity</option>
+                <option value="true">Yes — same employer (art. 8 ust. 2a)</option>
+              </select>
+            </div>
+          </div>
+
+          <details class="disclosure">
+            <summary>Optional: Date of birth &amp; PIT Zero details</summary>
+            <div class="disclosure-body field-grid">
+              <div class="field">
+                <label class="field-label" for="dateOfBirth">Date of birth (optional)</label>
+                <input id="dateOfBirth" class="control control-mono" type="date" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="payoutDate">Planned payout date (optional)</label>
+                <input id="payoutDate" class="control control-mono" type="date" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="under26ForZus">Under 26 on work date (ZUS)</label>
+                <select id="under26ForZus" class="control">
+                  <option value="null">Not specified</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="under26ForPit">Under 26 on payout date (PIT)</label>
+                <select id="under26ForPit" class="control">
+                  <option value="null">Not specified</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="annualLimit">Annual income &lt;= 85,528 PLN?</label>
+                <select id="annualLimit" class="control">
+                  <option value="null">Not specified</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="smallContract">Single contract &lt;= 200 PLN gross?</label>
+                <select id="smallContract" class="control">
+                  <option value="null">Not specified</option>
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="nonEmployee">Non-employee contractor?</label>
+                <select id="nonEmployee" class="control">
+                  <option value="null">Not specified</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="nonResident">Non-resident lump-sum tax?</label>
+                <select id="nonResident" class="control">
+                  <option value="null">Not specified</option>
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </div>
+            </div>
+          </details>
+
+          <details class="disclosure">
+            <summary>Manual override (correct parsed fields)</summary>
+            <div class="disclosure-body field-grid">
+              <div class="field">
+                <label class="field-label" for="ovContract">Contract type</label>
+                <select id="ovContract" class="control">
+                  <option value="">Use parsed value</option>
+                  <option value="uop">uop (employment)</option>
+                  <option value="zlecenie">zlecenie (mandate)</option>
+                  <option value="dzielo">dzielo (specific-task)</option>
+                  <option value="b2b">b2b</option>
+                  <option value="unknown">unknown</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="ovPayType">Pay type</label>
+                <select id="ovPayType" class="control">
+                  <option value="">Use parsed value</option>
+                  <option value="hourly">hourly</option>
+                  <option value="monthly">monthly</option>
+                  <option value="unknown">unknown</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="ovPayMin">Pay min (PLN)</label>
+                <input id="ovPayMin" class="control control-mono" type="number" step="0.01" min="0" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="ovPayMax">Pay max (PLN)</label>
+                <input id="ovPayMax" class="control control-mono" type="number" step="0.01" min="0" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="ovGrossNet">Gross / Net</label>
+                <select id="ovGrossNet" class="control">
+                  <option value="">Use parsed value</option>
+                  <option value="gross">gross (brutto)</option>
+                  <option value="net">net (netto)</option>
+                  <option value="unknown">unknown</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="ovFte">uop FTE</label>
+                <select id="ovFte" class="control">
+                  <option value="">Use parsed value</option>
+                  <option value="1">1.0 (full-time)</option>
+                  <option value="0.75">0.75 (3/4)</option>
+                  <option value="0.5">0.5 (1/2)</option>
+                  <option value="0.25">0.25 (1/4)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="ovCommission">Commission-only pay?</label>
+                <select id="ovCommission" class="control">
+                  <option value="">Use parsed value</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="ovSelfScheduled">Self-scheduled time &amp; place?</label>
+                <select id="ovSelfScheduled" class="control">
+                  <option value="">Use parsed value</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </div>
+            </div>
+          </details>
+
+          <div class="actions">
+            <button type="button" id="clear-btn" class="btn-ghost">Clear</button>
+            <button type="submit" class="btn-primary">Run check</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="sheet" aria-labelledby="output-heading">
+        <div class="sheet-header">
+          <h2 id="output-heading" class="sheet-title">Lint Report</h2>
+          <p class="sheet-subtitle" id="source-mode-label">Ready</p>
+        </div>
+
+        <div id="results">
+          <div class="empty-state">
+            Paste an offer or load a synthetic test example, enter your context, and click <strong>Run check</strong>.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>TermsLint MVP — rule-based checks, no AI verdicts.</span>
+      <span>Always verify terms directly with the employer and official sources.</span>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
