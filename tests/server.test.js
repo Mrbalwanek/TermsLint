@@ -1,0 +1,217 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  assertPublicUrlResolvesPublic,
+  validatePublicUrl,
+  createAppServer,
+} from '../server.js';
+
+const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }];
+
+async function withServer(options, fn) {
+  const server = createAppServer(options);
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  try {
+    await fn(baseUrl);
+  } finally {
+    await new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections?.();
+    });
+  }
+}
+
+function postJson(baseUrl, body, raw = false) {
+  return fetch(`${baseUrl}/api/fetch-url`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Connection: 'close' },
+    body: raw ? body : JSON.stringify(body),
+  });
+}
+
+test('validatePublicUrl allows public web URLs and blocks local, private, credential, and login hosts', () => {
+  assert.equal(validatePublicUrl('https://example.com/job').ok, true);
+  assert.equal(validatePublicUrl('http://example.com/job').ok, true);
+  assert.equal(validatePublicUrl('ftp://example.com').ok, false);
+  assert.equal(validatePublicUrl('http://localhost:3000/test').ok, false);
+  assert.equal(validatePublicUrl('http://localhost./test').ok, false);
+  assert.equal(validatePublicUrl('http://127.0.0.1/admin').ok, false);
+  assert.equal(validatePublicUrl('http://10.0.0.4/admin').ok, false);
+  assert.equal(validatePublicUrl('http://192.168.1.10/x').ok, false);
+  assert.equal(validatePublicUrl('http://172.16.0.1/x').ok, false);
+  assert.equal(validatePublicUrl('http://[::1]/x').ok, false);
+  assert.equal(validatePublicUrl('http://[::ffff:127.0.0.1]/x').ok, false);
+  assert.equal(validatePublicUrl('http://[2001:db8::1]/x').ok, false);
+  assert.equal(validatePublicUrl('http://192.0.2.1/x').ok, false);
+  assert.equal(validatePublicUrl('http://198.51.100.1/x').ok, false);
+  assert.equal(validatePublicUrl('http://203.0.113.1/x').ok, false);
+  assert.equal(validatePublicUrl('https://user:pass@example.com/job').ok, false);
+  assert.equal(validatePublicUrl('https://www.facebook.com/groups/123').ok, false);
+  assert.equal(validatePublicUrl('https://linkedin.com/jobs/view/1').ok, false);
+});
+
+test('POST /api/fetch-url returns 503 without an API key and does not call fetch', async () => {
+  let fetchCalls = 0;
+  await withServer({
+    apiKey: '',
+    fetchImpl: async () => { fetchCalls += 1; throw new Error('must not fetch'); },
+  }, async (baseUrl) => {
+    const res = await postJson(baseUrl, { url: 'https://example.com/job' });
+    assert.equal(res.status, 503);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(fetchCalls, 0);
+  });
+});
+
+test('POST /api/fetch-url returns live markdown from a mocked Firecrawl response', async () => {
+  let request;
+  const mockFetch = async (url, options) => {
+    request = { url, options };
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        success: true,
+        data: {
+          markdown: 'Umowa zlecenie, 35 zł brutto/h',
+          metadata: { sourceURL: 'https://example.com/job' },
+        },
+      }),
+    };
+  };
+
+  await withServer({ apiKey: 'test-key-never-real', fetchImpl: mockFetch, lookupImpl: publicLookup }, async (baseUrl) => {
+    const res = await postJson(baseUrl, { url: 'https://example.com/job' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.sourceMode, 'live');
+    assert.equal(data.sourceUrl, 'https://example.com/job');
+    assert.match(data.rawText, /35 zł brutto\/h/);
+    assert.ok(data.fetchedAt);
+  });
+
+  assert.equal(request.url, 'https://api.firecrawl.dev/v2/scrape');
+  assert.equal(request.options.headers.Authorization, 'Bearer test-key-never-real');
+  assert.equal(request.options.redirect, 'error');
+  assert.deepEqual(JSON.parse(request.options.body), {
+    url: 'https://example.com/job',
+    formats: ['markdown'],
+  });
+});
+
+test('POST /api/fetch-url rejects a hostname resolving to a private address', async () => {
+  let fetchCalls = 0;
+  await withServer({
+    apiKey: 'test-key-never-real',
+    lookupImpl: async () => [{ address: '127.0.0.1', family: 4 }],
+    fetchImpl: async () => { fetchCalls += 1; throw new Error('must not fetch'); },
+  }, async (baseUrl) => {
+    const res = await postJson(baseUrl, { url: 'https://example.com/job' });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).ok, false);
+    assert.equal(fetchCalls, 0);
+  });
+});
+
+test('static server serves the app but blocks .env, traversal, and malformed encoding', async () => {
+  await withServer({ apiKey: '' }, async (baseUrl) => {
+    const root = await fetch(`${baseUrl}/`, { redirect: 'manual' });
+    assert.equal(root.status, 302);
+    assert.equal(root.headers.get('location'), '/public/index.html');
+
+    const app = await fetch(`${baseUrl}/public/index.html`);
+    assert.equal(app.status, 200);
+    assert.match(await app.text(), /TermsLint/);
+
+    for (const pathname of ['/.env', '/public/%2e%2e/package.json', '/public/%2E%2E%2fpackage.json']) {
+      const res = await fetch(`${baseUrl}${pathname}`);
+      assert.equal(res.status, 404, pathname);
+    }
+    const malformed = await fetch(`${baseUrl}/public/%E0%A4%A`);
+    assert.equal(malformed.status, 400);
+  });
+});
+
+test('POST /api/fetch-url rejects invalid JSON and oversized bodies', async () => {
+  await withServer({ apiKey: '' }, async (baseUrl) => {
+    const invalid = await postJson(baseUrl, '{', true);
+    assert.equal(invalid.status, 400);
+
+    const oversized = await postJson(baseUrl, {
+      url: 'https://example.com/job',
+      padding: 'x'.repeat(17_000),
+    });
+    assert.equal(oversized.status, 413);
+  });
+});
+
+test('GET /api/health reports configuration without exposing the key', async () => {
+  await withServer({ apiKey: 'test-key-never-real' }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/health`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.deepEqual(data, { ok: true, firecrawlConfigured: true });
+    assert.equal(JSON.stringify(data).includes('test-key-never-real'), false);
+  });
+});
+
+test('DNS resolution rejects malformed answers and timeouts', async () => {
+  const malformed = await assertPublicUrlResolvesPublic(
+    'https://example.com/job',
+    async () => [{ address: 'not-an-ip' }],
+    50,
+  );
+  assert.equal(malformed.ok, false);
+
+  const timedOut = await assertPublicUrlResolvesPublic(
+    'https://example.com/job',
+    () => new Promise(() => {}),
+    5,
+  );
+  assert.equal(timedOut.ok, false);
+});
+
+test('Firecrawl timeout returns a safe 504 response', async () => {
+  await withServer({
+    apiKey: 'test-key-never-real',
+    lookupImpl: publicLookup,
+    fetchTimeoutMs: 10,
+    fetchImpl: (_url, options) => new Promise((_, reject) => {
+      const abort = () => reject(new DOMException('Aborted', 'TimeoutError'));
+      if (options.signal.aborted) abort();
+      else options.signal.addEventListener('abort', abort, { once: true });
+    }),
+  }, async (baseUrl) => {
+    const res = await postJson(baseUrl, { url: 'https://example.com/job' });
+    assert.equal(res.status, 504);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(data.error, 'Timed out fetching URL.');
+  });
+});
+
+test('Firecrawl upstream errors do not expose response details', async () => {
+  await withServer({
+    apiKey: 'test-key-never-real',
+    lookupImpl: publicLookup,
+    fetchImpl: async () => ({
+      ok: false,
+      status: 429,
+      text: async () => JSON.stringify({ success: false, error: 'secret upstream detail' }),
+    }),
+  }, async (baseUrl) => {
+    const res = await postJson(baseUrl, { url: 'https://example.com/job' });
+    assert.equal(res.status, 502);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(data.error, 'Firecrawl request failed (429).');
+    assert.equal(JSON.stringify(data).includes('secret upstream detail'), false);
+  });
+});
