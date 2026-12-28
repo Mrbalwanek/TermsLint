@@ -176,12 +176,147 @@ function computeAgeYears(dobIso, refIso) {
   return age;
 }
 
-function resolveAgeContext(context) {
+const WORK_DATE_MODE_ALIASES = {
+  exact: 'exact',
+  range: 'range',
+  approximate: 'range',
+  this_week: 'this_week',
+  thisweek: 'this_week',
+  this_month: 'this_month',
+  thismonth: 'this_month',
+  next_month: 'next_month',
+  nextmonth: 'next_month',
+  earlier: 'earlier',
+  earlier_2026: 'earlier',
+  later: 'later',
+  later_2028_plus: 'later',
+  not_sure: 'not_sure',
+  not_sure_yet: 'not_sure',
+  unknown: 'not_sure',
+};
+
+function normalizeWorkDateMode(value) {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase().replace(/-/g, '_').replace(/\s+/g, '_');
+  return WORK_DATE_MODE_ALIASES[normalized] || null;
+}
+
+function normalizeWorkDateRange(range) {
+  if (!isObject(range)) return null;
+  const start = range.start ?? range.from;
+  const end = range.end ?? range.to ?? null;
+  if (!isValidIsoDate(start)) return null;
+  if (end !== null && !isValidIsoDate(end)) return null;
+  if (end !== null && start > end) return null;
+  return { start, end, openEnded: end === null || range.openEnded === true };
+}
+
+function addDaysIso(iso, days) {
+  const { y, m, d } = parseIsoParts(iso);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() + days);
+  return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
+}
+
+function firstDayOfMonth(iso) {
+  return `${iso.slice(0, 7)}-01`;
+}
+
+function lastDayOfMonth(iso) {
+  const { y, m } = parseIsoParts(iso);
+  const nextMonth = new Date(Date.UTC(y, m, 1));
+  return addDaysIso(`${nextMonth.getUTCFullYear()}-${pad2(nextMonth.getUTCMonth() + 1)}-01`, -1);
+}
+
+function todayForWorkDate(context) {
+  const supplied = context.today ?? context.currentDate;
+  if (supplied !== undefined && supplied !== null && supplied !== '') {
+    return isValidIsoDate(supplied) ? supplied : null;
+  }
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+function resolveRelativeWorkDateRange(mode, context) {
+  const today = todayForWorkDate(context);
+  if (!today) return null;
+  if (mode === 'this_week') {
+    // Seven calendar days including today: today through today + 6 days.
+    return { start: today, end: addDaysIso(today, 6), openEnded: false };
+  }
+  if (mode === 'this_month') {
+    return { start: firstDayOfMonth(today), end: lastDayOfMonth(today), openEnded: false };
+  }
+  if (mode === 'next_month') {
+    const next = addDaysIso(lastDayOfMonth(today), 1);
+    return { start: firstDayOfMonth(next), end: lastDayOfMonth(next), openEnded: false };
+  }
+  if (mode === 'earlier') {
+    // The requested dropdown label is Earlier (2026): earlier in 2026.
+    const start = '2026-01-01';
+    const yesterday = addDaysIso(today, -1);
+    if (yesterday < start) return null;
+    const end = yesterday > '2026-12-31' ? '2026-12-31' : yesterday;
+    return { start, end, openEnded: false };
+  }
+  if (mode === 'later') {
+    // The requested dropdown label is Later (2028+): an open-ended period.
+    return { start: '2028-01-01', end: null, openEnded: true };
+  }
+  return null;
+}
+
+function resolveWorkDateContext(context) {
   const errors = [];
-  if (!isValidIsoDate(context.workDate)) {
-    errors.push('workDate is required in YYYY-MM-DD format.');
+  const rawMode = context.workDateMode
+    ?? context.workStartPeriod
+    ?? (context.workDateRange ? 'range' : 'exact');
+  const mode = normalizeWorkDateMode(rawMode);
+  if (!mode) errors.push(`Invalid workDateMode: ${rawMode}.`);
+
+  const hasRange = context.workDateRange !== undefined
+    && context.workDateRange !== null
+    && context.workDateRange !== '';
+  let range = hasRange ? normalizeWorkDateRange(context.workDateRange) : null;
+  if (hasRange && !range) {
+    errors.push('workDateRange must contain valid start and end dates in YYYY-MM-DD format, or an open end.');
   }
 
+  if (mode === 'exact') {
+    if (!isValidIsoDate(context.workDate)) {
+      errors.push('workDate is required in YYYY-MM-DD format.');
+    }
+  } else if (mode === 'range' && !range) {
+    errors.push('workDateRange is required for an approximate work start period.');
+  } else if (mode && mode !== 'exact' && mode !== 'not_sure' && mode !== 'range' && !range) {
+    range = resolveRelativeWorkDateRange(mode, context);
+    if (!range) errors.push('A valid today date or workDateRange is required for this work start period.');
+  }
+
+  if (mode === 'not_sure') range = null;
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    mode,
+    range,
+    workDate: mode === 'exact' ? context.workDate : null,
+    isApproximate: mode !== 'exact',
+  };
+}
+
+function formatWorkDateRange(range) {
+  if (!range) return 'not specified';
+  return range.openEnded || !range.end
+    ? `${range.start} onward`
+    : `${range.start} to ${range.end}`;
+}
+
+function resolveAgeContext(context) {
+  const workDateContext = resolveWorkDateContext(context);
+  if (!workDateContext.ok) return { ok: false, errors: workDateContext.errors };
+
+  const errors = [];
   const hasPayoutDate = context.payoutDate !== undefined && context.payoutDate !== null && context.payoutDate !== '';
   if (hasPayoutDate && !isValidIsoDate(context.payoutDate)) {
     errors.push('payoutDate must be in YYYY-MM-DD format.');
@@ -194,14 +329,25 @@ function resolveAgeContext(context) {
 
   if (errors.length > 0) return { ok: false, errors };
 
+  if (workDateContext.isApproximate) {
+    return resolveApproximateAgeContext(
+      context,
+      workDateContext.range,
+      hasPayoutDate,
+      hasDob,
+      workDateContext.mode,
+    );
+  }
+
+  const workDate = workDateContext.workDate;
   if (hasDob) {
-    const computedAge = computeAgeYears(context.dateOfBirth, context.workDate);
+    const computedAge = computeAgeYears(context.dateOfBirth, workDate);
     if (computedAge < 13 || computedAge > 99) {
       return { ok: false, errors: ['Computed age on workDate must be between 13 and 99.'] };
     }
     const birthday26 = nthBirthdayIso(context.dateOfBirth, 26);
     // ZUS (art. 112 KC): ends at the start of the 26th birthday (<)
-    const computedZus = context.workDate < birthday26;
+    const computedZus = workDate < birthday26;
     // PIT Zero (art. 12 § 4 OP / MF explanations): includes the 26th birthday (<=)
     const pitRefDate = hasPayoutDate ? context.payoutDate : null;
     const computedPit = pitRefDate ? pitRefDate <= birthday26 : null;
@@ -238,6 +384,9 @@ function resolveAgeContext(context) {
       under26ForZus: computedZus,
       under26ForPit: computedPit !== null ? computedPit : (context.under26ForPit ?? null),
       birthday26,
+      workDateMode: 'exact',
+      workDateRange: null,
+      isApproximate: false,
     };
   }
 
@@ -252,6 +401,86 @@ function resolveAgeContext(context) {
     under26ForZus: typeof context.under26ForZus === 'boolean' ? context.under26ForZus : null,
     under26ForPit: typeof context.under26ForPit === 'boolean' ? context.under26ForPit : null,
     birthday26: null,
+    workDateMode: 'exact',
+    workDateRange: null,
+    isApproximate: false,
+  };
+}
+
+function resolveApproximateAgeContext(context, range, hasPayoutDate, hasDob, mode) {
+  const errors = [];
+  const providedAge = context.ageYearsOnWorkDate;
+  const hasProvidedAge = providedAge !== undefined && providedAge !== null;
+  let age = null;
+  let birthday26 = hasDob ? nthBirthdayIso(context.dateOfBirth, 26) : null;
+  let under26ForZus = typeof context.under26ForZus === 'boolean' ? context.under26ForZus : null;
+  let under26ForPit = typeof context.under26ForPit === 'boolean' ? context.under26ForPit : null;
+
+  if (hasProvidedAge && (!Number.isInteger(providedAge) || providedAge < 13 || providedAge > 99)) {
+    return { ok: false, errors: ['Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.'] };
+  }
+  if (!hasDob && !hasProvidedAge) {
+    return { ok: false, errors: ['Provide dateOfBirth or integer ageYearsOnWorkDate between 13 and 99.'] };
+  }
+
+  if (hasDob && range) {
+    const startAge = computeAgeYears(context.dateOfBirth, range.start);
+    const endAge = range.end ? computeAgeYears(context.dateOfBirth, range.end) : null;
+    if (startAge < 13 || startAge > 99 || (endAge !== null && (endAge < 13 || endAge > 99))) {
+      return { ok: false, errors: ['Computed age on workDate must be between 13 and 99.'] };
+    }
+
+    // An open range has no knowable final age. A finite range has one age
+    // only when the birthday does not fall inside it.
+    age = !range.openEnded && range.end && startAge === endAge ? startAge : null;
+    if (age !== null && hasProvidedAge && providedAge !== age) {
+      errors.push(
+        `ageYearsOnWorkDate (${providedAge}) conflicts with dateOfBirth (${age}).`,
+      );
+    }
+
+    if (range.end && range.end < birthday26) under26ForZus = true;
+    else if (range.start >= birthday26) under26ForZus = false;
+    else under26ForZus = null;
+
+    if (
+      context.under26ForZus !== undefined &&
+      context.under26ForZus !== null &&
+      under26ForZus !== null &&
+      context.under26ForZus !== under26ForZus
+    ) {
+      errors.push('under26ForZus conflicts with dateOfBirth and workDate.');
+    }
+  } else if (hasProvidedAge) {
+    // With no exact work date, a manual age remains user-supplied context;
+    // it is not used to invent a birthday or a work date.
+    age = providedAge;
+  }
+
+  if (hasDob && hasPayoutDate) {
+    const computedPit = context.payoutDate <= birthday26;
+    if (
+      context.under26ForPit !== undefined &&
+      context.under26ForPit !== null &&
+      context.under26ForPit !== computedPit
+    ) {
+      errors.push('under26ForPit conflicts with dateOfBirth and payoutDate.');
+    }
+    under26ForPit = computedPit;
+  }
+
+  if (errors.length > 0) return { ok: false, errors };
+
+  return {
+    ok: true,
+    ageYearsOnWorkDate: age,
+    under26ForZus,
+    under26ForPit,
+    birthday26,
+    workDateMode: mode,
+    workDateRange: range,
+    isApproximate: true,
+    datePrecision: range ? (range.openEnded ? 'open_range' : 'range') : 'unknown',
   };
 }
 
@@ -261,6 +490,246 @@ function findMinWageRule(rules, workDate) {
       (entry) => workDate >= entry.effectiveFrom && workDate <= entry.effectiveTo,
     ) || null
   );
+}
+
+function getPeriodWageOutcome(offer, rule) {
+  if (offer.contractType === 'zlecenie' && offer.payType === 'hourly') {
+    const required = rule.hourlyGross;
+    if (offer.payMax < required) return { outcome: 'below', required };
+    if (offer.payMin < required) return { outcome: 'range', required };
+    return { outcome: 'ok', required };
+  }
+  if (offer.contractType === 'uop' && offer.payType === 'monthly' && offer.uopFte !== null) {
+    const required = Math.round(rule.uopMonthlyFullTimeGross * offer.uopFte * 100) / 100;
+    if (offer.payMax < required) return { outcome: 'below', required };
+    if (offer.payMin < required) return { outcome: 'range', required };
+    return { outcome: 'ok', required };
+  }
+  return { outcome: 'unsupported', required: null };
+}
+
+function describePeriodWageRule(offer, rule, outcome, required) {
+  const period = rule.effectiveTo
+    ? `${rule.effectiveFrom} to ${rule.effectiveTo}`
+    : `${rule.effectiveFrom} onward`;
+  const unit = offer.payType === 'hourly' ? 'PLN/h' : 'PLN/month';
+  const amount = offer.payType === 'hourly' ? required.toFixed(2) : String(required);
+  if (outcome === 'ok') return `${period}: OK (minimum ${amount} ${unit}).`;
+  if (outcome === 'below') return `${period}: below minimum (${amount} ${unit}).`;
+  return `${period}: rate range crosses minimum (${amount} ${unit}).`;
+}
+
+function overlappingWageRules(rules, range) {
+  const rangeEnd = range.end || '9999-12-31';
+  return rules.minimumWage
+    .filter((rule) =>
+      rule.effectiveFrom <= rangeEnd && (!rule.effectiveTo || rule.effectiveTo >= range.start),
+    )
+    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+}
+
+function hasCompleteWageCoverage(rules, range) {
+  // An open-ended period can never be certified against a finite rule set.
+  if (!range || range.openEnded || !range.end) return false;
+  const relevant = overlappingWageRules(rules, range);
+  let cursor = range.start;
+  for (const rule of relevant) {
+    const ruleStart = rule.effectiveFrom > cursor ? rule.effectiveFrom : cursor;
+    const ruleEnd = rule.effectiveTo && rule.effectiveTo < range.end ? rule.effectiveTo : range.end;
+    if (ruleStart > cursor) return false;
+    if (ruleEnd < cursor) continue;
+    if (ruleEnd >= range.end) return true;
+    cursor = addDaysIso(ruleEnd, 1);
+  }
+  return cursor > range.end;
+}
+
+function evaluateApproximateMinimumWage({ offer, parsed, overriddenFields, rules, range, mode }) {
+  const flags = [];
+  const wagePeriodResults = [];
+  const needsReview = mode === 'not_sure' || Boolean(range?.openEnded);
+  const payQuote = effectivePayQuote(parsed, overriddenFields);
+  const grossNetQuote = overriddenFields.includes('grossNetExplicit') ? null : parsed.quotes.grossNet;
+  const result = (note = '') => ({ flags, note, needsReview, wagePeriodResults });
+
+  // Not sure yet has no date against which to select a rule. The caller adds
+  // a visible work-date review flag even when other offer fields are incomplete.
+  if (mode === 'not_sure') return result();
+  if (offer.payMin === null || offer.payMax === null || offer.payType === 'unknown') return result();
+
+  if (offer.grossNetExplicit === 'net') {
+    flags.push({
+      ruleId: 'NET_RATE_CANNOT_COMPARE_DIRECTLY',
+      severity: 'review',
+      quote: grossNetQuote,
+      reason: 'Statutory minimum wages are defined as gross (brutto). Confirm the gross amount.',
+      appliesTo: ['uop', 'zlecenie'],
+      effectiveFrom: range?.start ?? null,
+      officialSourceUrl: null,
+    });
+    return result();
+  }
+
+  if (offer.grossNetExplicit !== 'gross' || isUnhandledContractPayCombo(offer.contractType, offer.payType)) {
+    return result();
+  }
+
+  if (offer.contractType === 'dzielo' && offer.payType === 'hourly') {
+    const dzieloRule = rules.exceptions?.dzieloExcludedFromHourlyMin;
+    if (dzieloRule) {
+      flags.push({
+        ruleId: 'DZIELO_NO_HOURLY_MIN',
+        severity: 'info',
+        quote: null,
+        reason: dzieloRule.note,
+        appliesTo: ['dzielo'],
+        effectiveFrom: dzieloRule.effectiveFrom ?? null,
+        officialSourceUrl: dzieloRule.officialSourceUrl ?? null,
+      });
+    }
+    return result();
+  }
+
+  if (
+    offer.contractType === 'zlecenie' &&
+    offer.payType === 'hourly' &&
+    offer.commissionOnly === true &&
+    offer.selfScheduled === true
+  ) {
+    const commissionRule = rules.exceptions?.commissionOnly;
+    if (commissionRule) {
+      flags.push({
+        ruleId: 'MIN_WAGE_COMMISSION_EXCEPTION',
+        severity: 'info',
+        quote: null,
+        reason: `Both commission-only and self-scheduled conditions are set — hourly minimum wage exception may apply (${commissionRule.legalRef}).`,
+        appliesTo: ['zlecenie'],
+        effectiveFrom: null,
+        officialSourceUrl: commissionRule.officialSourceUrl,
+      });
+    }
+    return result();
+  }
+
+  if (!range) {
+    flags.push({
+      ruleId: 'UNKNOWN_WAGE_PERIOD',
+      severity: 'review',
+      quote: null,
+      reason: 'No work start period was supplied, so minimum wage rules cannot be selected. Confirm the exact start date.',
+      appliesTo: ['uop', 'zlecenie'],
+      effectiveFrom: null,
+      officialSourceUrl: null,
+    });
+    return result('No work start period was supplied; confirm the exact start date.');
+  }
+
+  const periodRules = overlappingWageRules(rules, range);
+  const periodLabel = formatWorkDateRange(range);
+  if (periodRules.length === 0) {
+    flags.push({
+      ruleId: 'UNKNOWN_WAGE_PERIOD',
+      severity: 'review',
+      quote: null,
+      reason: `No minimum wage rule configured for work start period ${periodLabel}. Future or unavailable rates must be confirmed.`,
+      appliesTo: ['uop', 'zlecenie'],
+      effectiveFrom: null,
+      officialSourceUrl: null,
+    });
+    return result(`No minimum wage rule configured for work start period ${periodLabel}; future or unavailable rates must be confirmed.`);
+  }
+
+  const completeCoverage = hasCompleteWageCoverage(rules, range);
+  if (!completeCoverage) {
+    flags.push({
+      ruleId: 'UNKNOWN_WAGE_PERIOD',
+      severity: 'review',
+      quote: null,
+      reason: `Minimum-wage rules do not cover the whole work start period ${periodLabel}. Confirm missing or future rates and the exact start date.`,
+      appliesTo: ['uop', 'zlecenie'],
+      effectiveFrom: null,
+      officialSourceUrl: null,
+    });
+  }
+
+  const outcomes = periodRules.map((rule) => ({ rule, ...getPeriodWageOutcome(offer, rule) }));
+  for (const item of outcomes) {
+    wagePeriodResults.push({
+      ruleId: item.rule.id,
+      effectiveFrom: item.rule.effectiveFrom,
+      effectiveTo: item.rule.effectiveTo ?? null,
+      outcome: item.outcome,
+      required: item.required,
+    });
+  }
+  if (outcomes.some((item) => item.outcome === 'unsupported')) return result();
+
+  const descriptions = outcomes.map((item) =>
+    describePeriodWageRule(offer, item.rule, item.outcome, item.required),
+  );
+  const hasBelow = outcomes.some((item) => item.outcome === 'below');
+  const hasRangeCrossing = outcomes.some((item) => item.outcome === 'range');
+  const hasOk = outcomes.some((item) => item.outcome === 'ok');
+  const hourly = offer.contractType === 'zlecenie' && offer.payType === 'hourly';
+  const belowRuleId = hourly ? 'BELOW_MIN_WAGE_HOURLY' : 'UOP_BELOW_MIN_WAGE_MONTHLY';
+  const rangeRuleId = hourly ? 'RANGE_CROSSES_MIN_WAGE_HOURLY' : 'UOP_RANGE_CROSSES_MIN_WAGE';
+  let wageFlag = null;
+
+  if (hasBelow && (hasOk || hasRangeCrossing)) {
+    // A period can pass in one year and fail in the next. Do not turn that
+    // uncertainty into a confirmed red flag for the whole offer.
+    wageFlag = {
+      ruleId: 'WAGE_PERIOD_RESULTS_DIFFER',
+      severity: 'review',
+      quote: payQuote,
+      reason: `Minimum-wage results differ for work start period ${periodLabel}. ${descriptions.join(' ')} Confirm the exact start date.`,
+      appliesTo: [offer.contractType],
+      effectiveFrom: periodRules[0].effectiveFrom,
+      officialSourceUrl: periodRules[0].officialSourceUrl,
+    };
+  } else if (hasRangeCrossing) {
+    wageFlag = {
+      ruleId: rangeRuleId,
+      severity: 'review',
+      quote: payQuote,
+      reason: `The offered pay range crosses a minimum-wage threshold for work start period ${periodLabel}. ${descriptions.join(' ')} Confirm the actual rate and exact start date.`,
+      appliesTo: [offer.contractType],
+      effectiveFrom: periodRules[0].effectiveFrom,
+      officialSourceUrl: periodRules[0].officialSourceUrl,
+    };
+  } else if (hasBelow && !completeCoverage) {
+    wageFlag = {
+      ruleId: belowRuleId,
+      severity: 'review',
+      quote: payQuote,
+      reason: `Offered gross pay is below the configured minimum in part of work start period ${periodLabel}, but the whole period is not covered. ${descriptions.join(' ')} Confirm future rates and the exact start date.`,
+      appliesTo: [offer.contractType],
+      effectiveFrom: periodRules[0].effectiveFrom,
+      officialSourceUrl: periodRules[0].officialSourceUrl,
+    };
+  } else if (hasBelow && completeCoverage) {
+    wageFlag = {
+      ruleId: belowRuleId,
+      severity: 'red_flag',
+      quote: payQuote,
+      reason: `Offered gross pay is below the minimum throughout work start period ${periodLabel}. ${descriptions.join(' ')}`,
+      appliesTo: [offer.contractType],
+      effectiveFrom: periodRules[0].effectiveFrom,
+      officialSourceUrl: periodRules[0].officialSourceUrl,
+    };
+  }
+
+  if (wageFlag) flags.push(wageFlag);
+  const note = wageFlag?.reason
+    || (completeCoverage
+      ? `Minimum-wage result is consistent for work start period ${periodLabel}. ${descriptions.join(' ')}`
+      : `Minimum-wage rules do not cover the whole work start period ${periodLabel}. Confirm future rates.`);
+  return {
+    flags,
+    note,
+    needsReview: needsReview || !completeCoverage || wageFlag?.severity === 'review',
+    wagePeriodResults,
+  };
 }
 
 function mergeWithOverrides(parsed, overrides = {}) {
@@ -491,9 +960,12 @@ function evaluatePit(offer, ctx, ageCtx, rules) {
 }
 
 function buildStatusBadges(ageCtx, educationStatus, zus, pit) {
-  const badges = [
-    ageCtx.ageYearsOnWorkDate < 18 ? 'Minor (<18)' : 'Adult (18+)',
-  ];
+  const ageBadge = ageCtx.ageYearsOnWorkDate === null || ageCtx.ageYearsOnWorkDate === undefined
+    ? 'Age at work: needs review'
+    : ageCtx.ageYearsOnWorkDate < 18
+      ? 'Minor (<18)'
+      : 'Adult (18+)';
+  const badges = [ageBadge];
   const eduLabels = {
     high_school: 'High school pupil',
     university_student: 'University student',
@@ -644,6 +1116,21 @@ export function evaluateOffer(input, rules) {
   }
 
   // 2) Statutory minimum wage checks
+  let approximateWageNote = '';
+  let approximateWageResults = [];
+  if (ageCtx.isApproximate) {
+    const approximate = evaluateApproximateMinimumWage({
+      offer: effectiveOffer,
+      parsed,
+      overriddenFields,
+      rules,
+      range: ageCtx.workDateRange,
+      mode: ageCtx.workDateMode,
+    });
+    flags.push(...approximate.flags);
+    approximateWageNote = approximate.note;
+    approximateWageResults = approximate.wagePeriodResults;
+  } else {
   const minWageRule = findMinWageRule(rules, input.context.workDate);
   if (!minWageRule) {
     flags.push({
@@ -749,10 +1236,45 @@ export function evaluateOffer(input, rules) {
       }
     }
   }
+  }
+
+  if (ageCtx.isApproximate) {
+    const hasDateFlag = flags.some((flag) =>
+      ['WORK_DATE_PERIOD_REVIEW', 'UNKNOWN_WAGE_PERIOD', 'WAGE_PERIOD_RESULTS_DIFFER'].includes(flag.ruleId),
+    );
+    const openOrUnknown = ageCtx.workDateMode === 'not_sure' || ageCtx.workDateRange?.openEnded;
+    if (openOrUnknown && !hasDateFlag) {
+      const period = formatWorkDateRange(ageCtx.workDateRange);
+      const reason = ageCtx.workDateMode === 'not_sure'
+        ? 'Work start is not specified. Confirm the exact start date; age and minimum-wage rules cannot be checked for one date.'
+        : `Work start period ${period} extends beyond the configured wage rules or needs exact-date confirmation. Confirm future rates and the exact start date.`;
+      flags.push({
+        ruleId: 'WORK_DATE_PERIOD_REVIEW',
+        severity: 'review',
+        quote: null,
+        reason,
+        appliesTo: ['all'],
+        effectiveFrom: null,
+        officialSourceUrl: null,
+      });
+      if (!approximateWageNote) approximateWageNote = reason;
+    }
+    if (ageCtx.ageYearsOnWorkDate === null && !flags.some((flag) => flag.ruleId === 'WORK_DATE_AGE_REVIEW')) {
+      flags.push({
+        ruleId: 'WORK_DATE_AGE_REVIEW',
+        severity: 'review',
+        quote: null,
+        reason: 'The selected work start period does not establish one age. Confirm the exact start date for age-related checks.',
+        appliesTo: ['all'],
+        effectiveFrom: null,
+        officialSourceUrl: null,
+      });
+    }
+  }
 
   // 3) Text-matched flags (always exact non-empty quote)
   for (const phrase of parsed.matchedPhrases) {
-    if (phrase.tag === 'age_min_restriction' && ageCtx.ageYearsOnWorkDate < 18) {
+    if (phrase.tag === 'age_min_restriction' && typeof ageCtx.ageYearsOnWorkDate === 'number' && ageCtx.ageYearsOnWorkDate < 18) {
       flags.push({
         ruleId: 'AGE_MIN_RESTRICTION_MISMATCH',
         severity: 'review',
@@ -779,7 +1301,7 @@ export function evaluateOffer(input, rules) {
       });
     }
 
-    if (phrase.tag === 'night_work' && ageCtx.ageYearsOnWorkDate < 18) {
+    if (phrase.tag === 'night_work' && typeof ageCtx.ageYearsOnWorkDate === 'number' && ageCtx.ageYearsOnWorkDate < 18) {
       const note =
         effectiveOffer.contractType === 'uop'
           ? `Night work for minors (<18) on uop is generally prohibited (${rules.laborChecks.nightWorkMinor.legalRef}). Confirm exact shift hours and any exceptions.`
@@ -867,6 +1389,13 @@ export function evaluateOffer(input, rules) {
     flags,
     parsed,
     effectiveOffer,
+    workDateContext: {
+      mode: ageCtx.workDateMode,
+      date: ageCtx.workDateMode === 'exact' ? input.context.workDate : null,
+      range: ageCtx.workDateRange,
+      note: approximateWageNote || null,
+    },
+    wagePeriodResults: approximateWageResults,
     statusBadges: buildStatusBadges(ageCtx, input.context.educationStatus, zus, pit),
     deductionSummary: {
       zus,

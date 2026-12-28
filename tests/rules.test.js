@@ -326,6 +326,143 @@ test('unsupported contract and pay combinations are explicit review flags', () =
   }
 });
 
+test('relative start week checks both 2026 and 2027 and mixed rates need review', () => {
+  const result = evaluateOffer(
+    {
+      rawText: 'Umowa zlecenie, 31,50 zł brutto/h',
+      context: baseContext({
+        workDate: null,
+        workDateMode: 'this_week',
+        today: '2026-12-28',
+      }),
+    },
+    rules,
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'needs_review');
+  assert.equal(result.workDateContext.date, null);
+  assert.deepEqual(result.workDateContext.range, {
+    start: '2026-12-28',
+    end: '2027-01-03',
+    openEnded: false,
+  });
+  assert.deepEqual(
+    result.wagePeriodResults.map((item) => [item.ruleId, item.outcome, item.required]),
+    [
+      ['min-wage-2026', 'ok', 31.4],
+      ['min-wage-2027', 'below', 32.3],
+    ],
+  );
+  const flag = result.flags.find((item) => item.ruleId === 'WAGE_PERIOD_RESULTS_DIFFER');
+  assert.ok(flag);
+  assert.equal(flag.severity, 'review');
+  assert.match(flag.reason, /2026-01-01 to 2026-12-31/);
+  assert.match(flag.reason, /2027-01-01 to 2027-12-31/);
+  assert.match(flag.reason, /31\.40/);
+  assert.match(flag.reason, /32\.30/);
+  assert.equal(result.flags.some((item) => item.severity === 'red_flag'), false);
+  assert.match(result.workDateContext.note, /results differ/);
+
+  // The same rate keeps the original exact-date behavior on either side of
+  // the boundary; only the relative period is allowed to require review.
+  const exact2026 = evaluateOffer(
+    { rawText: 'Umowa zlecenie, 31,50 zł brutto/h', context: baseContext({ workDate: '2026-12-28' }) },
+    rules,
+  );
+  const exact2027 = evaluateOffer(
+    { rawText: 'Umowa zlecenie, 31,50 zł brutto/h', context: baseContext({ workDate: '2027-01-03' }) },
+    rules,
+  );
+  assert.equal(exact2026.status, 'no_flags_found');
+  assert.equal(exact2027.status, 'red_flags');
+});
+
+test('calendar and earlier-relative choices resolve ranges without a workDate', () => {
+  const cases = [
+    ['this_month', { start: '2026-12-01', end: '2026-12-31', openEnded: false }],
+    ['next_month', { start: '2027-01-01', end: '2027-01-31', openEnded: false }],
+    ['earlier', { start: '2026-01-01', end: '2026-12-27', openEnded: false }],
+  ];
+  for (const [workDateMode, expectedRange] of cases) {
+    const result = evaluateOffer(
+      {
+        rawText: 'Umowa zlecenie, 35 zł brutto/h',
+        context: baseContext({ workDate: null, workDateMode, today: '2026-12-28' }),
+      },
+      rules,
+    );
+    assert.equal(result.ok, true, workDateMode);
+    assert.equal(result.workDateContext.date, null, workDateMode);
+    assert.deepEqual(result.workDateContext.range, expectedRange, workDateMode);
+  }
+});
+
+test('not sure yet and open future periods never return a clean result', () => {
+  const notSure = evaluateOffer(
+    {
+      rawText: 'Umowa zlecenie, 35 zł brutto/h',
+      context: baseContext({ workDate: null, workDateMode: 'not_sure' }),
+    },
+    rules,
+  );
+  assert.equal(notSure.ok, true);
+  assert.equal(notSure.status, 'needs_review');
+  assert.ok(notSure.flags.some((item) => item.ruleId === 'WORK_DATE_PERIOD_REVIEW'));
+  assert.equal(notSure.workDateContext.date, null);
+
+  const later = evaluateOffer(
+    {
+      rawText: 'Umowa zlecenie, 35 zł brutto/h',
+      context: baseContext({ workDate: null, workDateMode: 'later', today: '2026-12-28' }),
+    },
+    rules,
+  );
+  assert.equal(later.ok, true);
+  assert.equal(later.status, 'needs_review');
+  assert.equal(later.workDateContext.range.start, '2028-01-01');
+  assert.equal(later.workDateContext.range.end, null);
+  assert.equal(later.workDateContext.range.openEnded, true);
+  assert.ok(later.flags.some((item) => item.ruleId === 'UNKNOWN_WAGE_PERIOD'));
+  assert.equal(later.flags.some((item) => item.severity === 'red_flag'), false);
+});
+
+test('an approximate period crossing the 26th birthday keeps ZUS and PIT boundaries honest', () => {
+  const context = {
+    dateOfBirth: '2000-05-10',
+    payoutDate: '2026-05-10',
+    workDateMode: 'range',
+    workDateRange: { start: '2026-05-09', end: '2026-05-11' },
+    educationStatus: 'university_student',
+    isOwnEmployerOrBeneficiary: false,
+    annualQualifyingIncomeWithinLimit: true,
+    singleContractUpTo200PLN: false,
+    isNonEmployeeContractor: true,
+    isNonResidentFlatTax: false,
+  };
+  const approximate = evaluateOffer(
+    { rawText: 'Umowa zlecenie, 35 zł brutto/h', context },
+    rules,
+  );
+  assert.equal(approximate.ok, true);
+  assert.equal(approximate.status, 'needs_review');
+  assert.equal(approximate.workDateContext.range.start, '2026-05-09');
+  assert.equal(approximate.deductionSummary.zus.status, 'unknown');
+  // PIT uses the exact payout date and includes the 26th birthday.
+  assert.equal(approximate.deductionSummary.pit.status, 'exempt_if_conditions_met');
+  assert.ok(approximate.flags.some((item) => item.ruleId === 'WORK_DATE_AGE_REVIEW'));
+
+  const exact = evaluateOffer(
+    {
+      rawText: 'Umowa zlecenie, 35 zł brutto/h',
+      context: { ...context, workDateMode: 'exact', workDate: '2026-05-10', workDateRange: null },
+    },
+    rules,
+  );
+  assert.equal(exact.deductionSummary.zus.status, 'typically_applies');
+  assert.equal(exact.deductionSummary.pit.status, 'exempt_if_conditions_met');
+});
+
 test('invalid context booleans and reversed pay ranges are rejected', () => {
   const invalidContext = evaluateOffer(
     {

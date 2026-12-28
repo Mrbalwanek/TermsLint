@@ -31,7 +31,7 @@ const SAMPLES = {
 };
 
 const FIELD_HELP_FIELDS = {
-  workDate: 'helpWorkDate',
+  workStartPeriod: 'helpWorkDate',
   isOwnEmployer: 'helpOwnEmployer',
   payoutDate: 'helpPayoutDate',
   under26ForZus: 'helpUnder26Zus',
@@ -184,6 +184,7 @@ function registerStaticTranslations() {
 
   const labelKeys = {
     rawText: 'rawTextLabel',
+    workStartPeriod: 'workStartPeriodLabel',
     workDate: 'workDateLabel',
     ageYears: 'ageLabel',
     educationStatus: 'educationLabel',
@@ -212,6 +213,15 @@ function registerStaticTranslations() {
   }
 
   const optionKeys = {
+    workStartPeriod: {
+      this_week: 'workStartThisWeek',
+      this_month: 'workStartThisMonth',
+      next_month: 'workStartNextMonth',
+      earlier: 'workStartEarlier',
+      later: 'workStartLater',
+      not_sure: 'workStartNotSure',
+      exact: 'workStartExact',
+    },
     educationStatus: {
       unknown: 'educationUnknown',
       high_school: 'educationHighSchool',
@@ -377,6 +387,36 @@ function initPayoutDateUnknown() {
   form.addEventListener('reset', () => {
     unknown.checked = false;
     date.disabled = false;
+  });
+  sync();
+}
+
+let syncWorkDatePeriod = () => {};
+
+function localIsoDate(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function initWorkDatePeriod() {
+  const period = document.getElementById('workStartPeriod');
+  const date = document.getElementById('workDate');
+  const field = document.getElementById('workDateField');
+  if (!period || !date || !field) return;
+
+  const sync = () => {
+    const exact = period.value === 'exact';
+    field.hidden = !exact;
+    date.disabled = !exact;
+    date.required = exact;
+    // A hidden calendar value must never become a guessed work date.
+    if (!exact) date.value = '';
+  };
+  syncWorkDatePeriod = sync;
+  period.addEventListener('change', sync);
+  form.addEventListener('reset', () => {
+    // The reset event fires before the browser restores default values.
+    setTimeout(sync, 0);
   });
   sync();
 }
@@ -683,6 +723,11 @@ function renderResult(result, preserveBoard = false) {
   }
   resultsEl.appendChild(badgeRow);
 
+  const workDateNote = result.workDateContext?.note;
+  if (workDateNote && !result.flags.some((flag) => flag.reason === workDateNote)) {
+    resultsEl.appendChild(el('p', 'field-hint work-date-note', localizedText(workDateNote)));
+  }
+
   if (result.missingFields.length > 0) {
     const missing = el('div', 'missing-box');
     missing.appendChild(el('strong', null, tr('missingFieldsTitle')));
@@ -761,7 +806,14 @@ function renderResult(result, preserveBoard = false) {
   const body = el('div', 'disclosure-body');
   const table = el('table', 'kv-table');
   const offer = result.effectiveOffer;
+  const workDateContext = result.workDateContext;
+  const workDateValue = workDateContext?.mode === 'exact'
+    ? (workDateContext.date || '—')
+    : workDateContext?.range
+      ? `${workDateContext.range.start}${workDateContext.range.openEnded ? ' +' : ` – ${workDateContext.range.end}`}`
+      : tr('workStartNotSure');
   const rows = [
+    [tr('workStartPeriodValueLabel'), workDateValue],
     [tr('contractTypeLabel'), localized(offer.contractType)],
     [tr('payTypeLabel'), localized(offer.payType)],
     [tr('fieldPay'), formatPay(offer)],
@@ -811,7 +863,10 @@ document.querySelectorAll('[data-sample]').forEach((button) => {
     const sample = SAMPLES[button.dataset.sample];
     if (!sample) return;
     rawTextEl.value = sample.text;
+    const period = document.getElementById('workStartPeriod');
+    if (period) period.value = 'exact';
     document.getElementById('workDate').value = sample.workDate;
+    syncWorkDatePeriod();
     currentSourceMode = 'synthetic';
     sourceModeLabel.textContent = tr('sourceSampleLoaded');
   });
@@ -819,6 +874,7 @@ document.querySelectorAll('[data-sample]').forEach((button) => {
 
 document.getElementById('clear-btn').addEventListener('click', () => {
   form.reset();
+  syncWorkDatePeriod();
   currentSourceMode = 'pasted';
   currentResult = null;
   comparison = null;
@@ -833,13 +889,17 @@ form.addEventListener('submit', async (event) => {
   try {
     const rules = await loadRules();
     const ageRaw = document.getElementById('ageYears').value.trim();
+    const workDateMode = document.getElementById('workStartPeriod')?.value || 'exact';
     const input = {
       rawText: rawTextEl.value,
       sourceMode: currentSourceMode,
       sourceUrl: null,
       fetchedAt: null,
       context: {
-        workDate: document.getElementById('workDate').value,
+        workDateMode,
+        // Relative and unknown choices deliberately have no workDate value.
+        workDate: workDateMode === 'exact' ? document.getElementById('workDate').value : null,
+        today: localIsoDate(new Date()),
         dateOfBirth: document.getElementById('dateOfBirth').value || null,
         payoutDate: document.getElementById('payoutDate').value || null,
         ageYearsOnWorkDate: ageRaw === '' ? null : Number(ageRaw),
@@ -879,4 +939,5 @@ document.addEventListener('termslint:language', () => {
 registerStaticTranslations();
 initFieldHelp();
 initPayoutDateUnknown();
+initWorkDatePeriod();
 setLang(DEFAULT_LANG);

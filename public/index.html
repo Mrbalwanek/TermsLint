@@ -84,6 +84,10 @@
         margin: 0;
       }
 
+      .work-date-exact-field[hidden] {
+        display: none;
+      }
+
       @media (max-width: 600px) {
         .field-label-row {
           flex-wrap: wrap;
@@ -146,8 +150,22 @@
 
             <div class="form-grid">
               <div class="field">
+                <label class="field-label" for="workStartPeriod" data-lang-text="workStartPeriodLabel">When would work start?</label>
+                <select id="workStartPeriod" class="control" aria-describedby="workStartPeriodHint">
+                  <option value="this_week" data-lang-text="workStartThisWeek">This week</option>
+                  <option value="this_month" data-lang-text="workStartThisMonth">This month</option>
+                  <option value="next_month" data-lang-text="workStartNextMonth">Next month</option>
+                  <option value="earlier" data-lang-text="workStartEarlier">Earlier (2026)</option>
+                  <option value="later" data-lang-text="workStartLater">Later (2028+)</option>
+                  <option value="not_sure" data-lang-text="workStartNotSure">Not sure yet</option>
+                  <option value="exact" data-lang-text="workStartExact">Exact date</option>
+                </select>
+                <p id="workStartPeriodHint" class="field-hint" data-lang-text="workStartPeriodHint">Choose a period if you do not know the exact day.</p>
+              </div>
+
+              <div id="workDateField" class="field work-date-exact-field" hidden>
                 <label class="field-label" for="workDate" data-lang-text="workDateLabel">Work start date</label>
-                <input id="workDate" class="control control-mono" type="date" value="2027-01-05" required />
+                <input id="workDate" class="control control-mono" type="date" />
               </div>
 
               <div class="field">

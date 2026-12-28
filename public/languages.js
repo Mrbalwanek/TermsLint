@@ -276,8 +276,19 @@ export const TRANSLATIONS = {
   },
 };
 
+// Additional UI labels used by the integrated report and comparison controls.
 Object.assign(TRANSLATIONS.en, {
   rulesAria: 'How the rules work',
+  workStartPeriodLabel: 'When would work start?',
+  workStartPeriodValueLabel: 'Selected work start period',
+  workStartPeriodHint: 'Choose a period if you do not know the exact day.',
+  workStartThisWeek: 'This week',
+  workStartThisMonth: 'This month',
+  workStartNextMonth: 'Next month',
+  workStartEarlier: 'Earlier (2026)',
+  workStartLater: 'Later (2028+)',
+  workStartNotSure: 'Not sure yet',
+  workStartExact: 'Exact date',
   ageHint: 'Or enter your date of birth below.',
   overrideNoteBefore: 'An empty field means the parsed value. Enter ',
   overrideNoteAfter: ' to explicitly clear the field.',
@@ -304,6 +315,16 @@ Object.assign(TRANSLATIONS.en, {
 
 Object.assign(TRANSLATIONS.pl, {
   rulesAria: 'Zasady działania',
+  workStartPeriodLabel: 'Kiedy planujesz rozpocząć pracę?',
+  workStartPeriodValueLabel: 'Wybrany okres rozpoczęcia pracy',
+  workStartPeriodHint: 'Wybierz okres, jeśli nie znasz dokładnego dnia.',
+  workStartThisWeek: 'Ten tydzień',
+  workStartThisMonth: 'Ten miesiąc',
+  workStartNextMonth: 'Następny miesiąc',
+  workStartEarlier: 'Wcześniej (2026)',
+  workStartLater: 'Później (2028+)',
+  workStartNotSure: 'Nie wiem jeszcze',
+  workStartExact: 'Dokładna data',
   ageHint: 'Albo podaj datę urodzenia niżej.',
   overrideNoteBefore: 'Puste pole oznacza wartość z tekstu. Wpisz ',
   overrideNoteAfter: ', aby jawnie wyczyścić pole.',
@@ -333,7 +354,7 @@ const FIELD_HELP_TRANSLATIONS = {
     payoutDateUnknown: "I don't know",
     payoutDateHint: "Job ads usually do not include this date. Leave it blank or choose “I don't know”.",
     fieldHelpAria: 'Show an explanation for this field',
-    helpWorkDate: 'Choose the date you plan to start work. Minimum pay rates and age-related rules are checked for this date.',
+    helpWorkDate: 'Choose the period you know. This week means the next 7 days; This month and Next month mean calendar months. Earlier (2026) covers earlier dates in 2026, and Later (2028+) is open-ended. TermsLint checks every applicable wage period. Choose Exact date to enter the day. We never guess a date for a relative or unknown choice.',
     helpOwnEmployer: 'Example: you have an employment contract with Company A. If this offer also comes from Company A, choose Yes. If it comes from Company B, choose No.',
     helpPayoutDate: 'This is the date you expect to receive the money. Job ads usually do not include it. Leave it blank or choose “I don\'t know” if you do not know.',
     helpUnder26Zus: 'Check whether you are under 26 on the work start date. This is used for the specific ZUS check.',
@@ -347,7 +368,7 @@ const FIELD_HELP_TRANSLATIONS = {
     payoutDateUnknown: 'Nie wiem',
     payoutDateHint: 'Ogłoszenia zwykle nie podają tej daty. Zostaw pole puste lub wybierz „Nie wiem”.',
     fieldHelpAria: 'Pokaż wyjaśnienie tego pola',
-    helpWorkDate: 'Wybierz dzień, od którego planujesz rozpocząć pracę. Na tej dacie sprawdzamy m.in. minimalne stawki i reguły wiekowe.',
+    helpWorkDate: 'Wybierz okres, o którym wiesz. „Ten tydzień” oznacza kolejnych 7 dni; „Ten miesiąc” i „Następny miesiąc” oznaczają miesiące kalendarzowe. „Wcześniej (2026)” obejmuje wcześniejsze dni 2026 r., a „Później (2028+)” jest okresem otwartym. Sprawdzamy wszystkie obowiązujące okresy minimalnego wynagrodzenia. Wybierz „Dokładna data”, aby wpisać dzień. Nigdy nie zgadujemy daty dla wyboru względnego lub nieznanego.',
     helpOwnEmployer: 'Przykład: masz umowę o pracę w Firmie A. Jeśli ta oferta dotyczy również Firmy A, wybierz „Tak”. Jeśli dotyczy Firmy B, wybierz „Nie”.',
     helpPayoutDate: 'To data, kiedy spodziewasz się otrzymać pieniądze. Ogłoszenia zwykle jej nie podają. Jeśli jej nie znasz, zostaw pole puste lub wybierz „Nie wiem”.',
     helpUnder26Zus: 'Sprawdź, czy na dzień rozpoczęcia pracy masz poniżej 26 lat. To dane do konkretnego sprawdzenia ZUS.',
@@ -370,6 +391,12 @@ const PL_REPORT_TEXT = new Map(Object.entries({
   'context must be an object.': 'context musi być obiektem.',
   'rules object (from rules/pl.json) is required.': 'Obiekt rules z rules/pl.json jest wymagany.',
   'workDate is required in YYYY-MM-DD format.': 'workDate jest wymagany w formacie YYYY-MM-DD.',
+  'workDateRange must contain valid start and end dates in YYYY-MM-DD format, or an open end.':
+    'workDateRange musi zawierać poprawne daty rozpoczęcia i zakończenia w formacie YYYY-MM-DD albo otwarty koniec.',
+  'workDateRange is required for an approximate work start period.':
+    'workDateRange jest wymagany dla przybliżonego okresu rozpoczęcia pracy.',
+  'A valid today date or workDateRange is required for this work start period.':
+    'Poprawna data today albo workDateRange jest wymagana dla tego okresu rozpoczęcia pracy.',
   'payoutDate must be in YYYY-MM-DD format.': 'payoutDate musi być w formacie YYYY-MM-DD.',
   'dateOfBirth must be in YYYY-MM-DD format.': 'dateOfBirth musi być w formacie YYYY-MM-DD.',
   'Computed age on workDate must be between 13 and 99.': 'Wiek obliczony na datę pracy musi mieścić się w zakresie 13–99.',
@@ -391,6 +418,14 @@ const PL_REPORT_TEXT = new Map(Object.entries({
     'Przy umowie o pracę i wynagrodzeniu miesięcznym wymiar etatu jest potrzebny do sprawdzenia minimalnego wynagrodzenia.',
   'Statutory minimum wages are defined as gross (brutto). Confirm the gross amount.':
     'Ustawowe minimalne wynagrodzenia podaje się w kwocie brutto. Potwierdź kwotę brutto.',
+  'No work start period was supplied, so minimum wage rules cannot be selected. Confirm the exact start date.':
+    'Nie podano okresu rozpoczęcia pracy, dlatego nie można wybrać reguły minimalnego wynagrodzenia. Potwierdź dokładną datę rozpoczęcia.',
+  'No work start period was supplied; confirm the exact start date.':
+    'Nie podano okresu rozpoczęcia pracy; potwierdź dokładną datę rozpoczęcia.',
+  'Work start is not specified. Confirm the exact start date; age and minimum-wage rules cannot be checked for one date.':
+    'Data rozpoczęcia pracy nie jest podana. Potwierdź dokładną datę; reguły wiekowe i minimalnego wynagrodzenia nie mogą być sprawdzone dla jednej daty.',
+  'The selected work start period does not establish one age. Confirm the exact start date for age-related checks.':
+    'Wybrany okres rozpoczęcia pracy nie określa jednego wieku. Potwierdź dokładną datę rozpoczęcia dla sprawdzeń związanych z wiekiem.',
   'Offer mentions an 18+/adult age requirement, which conflicts with your entered age (<18).':
     'Ogłoszenie zawiera wymóg 18+/pełnoletniości, co jest sprzeczne z podanym przez Ciebie wiekiem (<18).',
   'Offer appears to require university student status. Confirm whether high school / other status is accepted.':
@@ -436,6 +471,7 @@ const PL_REPORT_TEXT = new Map(Object.entries({
     'no_flags_found NIE oznacza, że oferta jest bezpieczna lub zweryfikowana prawnie — oznacza jedynie brak skonfigurowanej flagi, braku pola lub nieznanego wyniku ZUS/PIT.',
   'Info flags are included in flags and produce needs_review; they are notes to check, not legal verification.':
     'Flagi informacyjne są uwzględnione i powodują needs_review; są to uwagi do sprawdzenia, nie weryfikacja prawna.',
+  'Age at work: needs review': 'Wiek na dzień rozpoczęcia pracy: do weryfikacji',
   'Minor (<18)': 'Osoba niepełnoletnia (<18)',
   'Adult (18+)': 'Osoba pełnoletnia (18+)',
   'High school pupil': 'Uczeń szkoły średniej',
@@ -496,6 +532,8 @@ const PL_REPORT_LABELS = {
   educationStatus: 'Status edukacji',
   ageYearsOnWorkDate: 'Wiek na dzień rozpoczęcia pracy',
   workDate: 'Data rozpoczęcia pracy',
+  workDateMode: 'Sposób podania daty rozpoczęcia pracy',
+  workDateRange: 'Okres rozpoczęcia pracy',
   dateOfBirth: 'Data urodzenia',
   payoutDate: 'Przewidywana data wypłaty',
   under26ForZus: 'Poniżej 26 lat na dzień rozpoczęcia pracy (ZUS)',
@@ -526,7 +564,85 @@ function translateContextList(value, lang) {
   }).join(', ');
 }
 
+function translatePeriodLabel(value) {
+  return value.replace(/ to /g, ' do ').replace(/ onward$/, ' i później');
+}
+
+function translatePeriodDescriptions(value) {
+  const unitText = (unit) => unit === 'PLN/h' ? 'zł/h' : 'zł/mies.';
+  return value
+    .replace(
+      /(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}): OK \(minimum ([0-9.]+) (PLN\/h|PLN\/month)\)\./g,
+      (match, from, to, amount, unit) => `${from} do ${to}: OK (minimum ${amount} ${unitText(unit)}).`,
+    )
+    .replace(
+      /(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}): below minimum \(([0-9.]+) (PLN\/h|PLN\/month)\)\./g,
+      (match, from, to, amount, unit) => `${from} do ${to}: poniżej minimum (${amount} ${unitText(unit)}).`,
+    )
+    .replace(
+      /(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}): rate range crosses minimum \(([0-9.]+) (PLN\/h|PLN\/month)\)\./g,
+      (match, from, to, amount, unit) => `${from} do ${to}: zakres stawki przekracza minimum (${amount} ${unitText(unit)}).`,
+    )
+    .replace(
+      /(\d{4}-\d{2}-\d{2}) onward: OK \(minimum ([0-9.]+) (PLN\/h|PLN\/month)\)\./g,
+      (match, from, amount, unit) => `${from} i później: OK (minimum ${amount} ${unitText(unit)}).`,
+    )
+    .replace(
+      /(\d{4}-\d{2}-\d{2}) onward: below minimum \(([0-9.]+) (PLN\/h|PLN\/month)\)\./g,
+      (match, from, amount, unit) => `${from} i później: poniżej minimum (${amount} ${unitText(unit)}).`,
+    )
+    .replace(
+      /(\d{4}-\d{2}-\d{2}) onward: rate range crosses minimum \(([0-9.]+) (PLN\/h|PLN\/month)\)\./g,
+      (match, from, amount, unit) => `${from} i później: zakres stawki przekracza minimum (${amount} ${unitText(unit)}).`,
+    );
+}
+
+const PERIOD_LABEL = String.raw`(\d{4}-\d{2}-\d{2}(?: to \d{4}-\d{2}-\d{2}| onward)?)`;
+const PL_PERIOD_REPORT_PATTERNS = [
+  [
+    new RegExp(`^No minimum wage rule configured for work start period ${PERIOD_LABEL}\\. Future or unavailable rates must be confirmed\\.$`),
+    (m) => `Nie skonfigurowano reguły minimalnego wynagrodzenia dla okresu rozpoczęcia pracy ${m[1]}. Należy potwierdzić przyszłe lub niedostępne stawki.`,
+  ],
+  [
+    new RegExp(`^No minimum wage rule configured for work start period ${PERIOD_LABEL}; future or unavailable rates must be confirmed\\.$`),
+    (m) => `Nie skonfigurowano reguły minimalnego wynagrodzenia dla okresu rozpoczęcia pracy ${m[1]}; należy potwierdzić przyszłe lub niedostępne stawki.`,
+  ],
+  [
+    new RegExp(`^Minimum-wage rules do not cover the whole work start period ${PERIOD_LABEL}\\. Confirm missing or future rates and the exact start date\\.$`),
+    (m) => `Reguły minimalnego wynagrodzenia nie obejmują całego okresu rozpoczęcia pracy ${m[1]}. Potwierdź brakujące lub przyszłe stawki i dokładną datę rozpoczęcia.`,
+  ],
+  [
+    new RegExp(`^Minimum-wage rules do not cover the whole work start period ${PERIOD_LABEL}\\. Confirm future rates\\.$`),
+    (m) => `Reguły minimalnego wynagrodzenia nie obejmują całego okresu rozpoczęcia pracy ${m[1]}. Potwierdź przyszłe stawki.`,
+  ],
+  [
+    new RegExp(`^Minimum-wage results differ for work start period ${PERIOD_LABEL}\\. (.*) Confirm the exact start date\\.$`),
+    (m) => `Wyniki sprawdzenia minimalnego wynagrodzenia różnią się dla okresu rozpoczęcia pracy ${m[1]}. ${translatePeriodDescriptions(m[2])} Potwierdź dokładną datę rozpoczęcia.`,
+  ],
+  [
+    new RegExp(`^The offered pay range crosses a minimum-wage threshold for work start period ${PERIOD_LABEL}\\. (.*) Confirm the actual rate and exact start date\\.$`),
+    (m) => `Oferowany zakres wynagrodzenia przekracza próg minimalnego wynagrodzenia dla okresu rozpoczęcia pracy ${m[1]}. ${translatePeriodDescriptions(m[2])} Potwierdź rzeczywistą stawkę i dokładną datę rozpoczęcia.`,
+  ],
+  [
+    new RegExp(`^Offered gross pay is below the configured minimum in part of work start period ${PERIOD_LABEL}, but the whole period is not covered\\. (.*) Confirm future rates and the exact start date\\.$`),
+    (m) => `Oferowane wynagrodzenie brutto jest poniżej skonfigurowanego minimum w części okresu rozpoczęcia pracy ${m[1]}, ale cały okres nie jest objęty regułami. ${translatePeriodDescriptions(m[2])} Potwierdź przyszłe stawki i dokładną datę rozpoczęcia.`,
+  ],
+  [
+    new RegExp(`^Offered gross pay is below the minimum throughout work start period ${PERIOD_LABEL}\\. (.*)$`),
+    (m) => `Oferowane wynagrodzenie brutto jest poniżej minimum przez cały okres rozpoczęcia pracy ${m[1]}. ${translatePeriodDescriptions(m[2])}`,
+  ],
+  [
+    new RegExp(`^Minimum-wage result is consistent for work start period ${PERIOD_LABEL}\\. (.*)$`),
+    (m) => `Wynik sprawdzenia minimalnego wynagrodzenia jest spójny dla okresu rozpoczęcia pracy ${m[1]}. ${translatePeriodDescriptions(m[2])}`,
+  ],
+  [
+    new RegExp(`^Work start period ${PERIOD_LABEL} extends beyond the configured wage rules or needs exact-date confirmation\\. Confirm future rates and the exact start date\\.$`),
+    (m) => `Okres rozpoczęcia pracy ${m[1]} wykracza poza skonfigurowane reguły wynagrodzenia lub wymaga potwierdzenia dokładnej daty. Potwierdź przyszłe stawki i dokładną datę rozpoczęcia.`,
+  ],
+];
+
 const PL_DYNAMIC_PATTERNS = [
+  [/^Invalid workDateMode: (.+)\.$/, (m) => `Nieprawidłowy workDateMode: ${m[1]}.`],
   [/ageYearsOnWorkDate \(([^)]+)\) conflicts with dateOfBirth \(([^)]+)\)\./, (m) =>
     `ageYearsOnWorkDate (${m[1]}) jest sprzeczne z dateOfBirth (${m[2]}).`],
   [/Invalid educationStatus: (.+)\./, (m) => `Nieprawidłowy educationStatus: ${m[1]}.`],
@@ -567,7 +683,7 @@ const PL_DYNAMIC_PATTERNS = [
     `Oferowane wynagrodzenie brutto (${m[1]} zł) jest poniżej proporcjonalnego minimum ${m[2]} zł dla ${m[3]} etatu obowiązującego od ${m[4]} (${m[5]}).`],
   [/Lower bound \(([^)]+) PLN\) is below prorated minimum ([0-9.]+) PLN for ([0-9.]+) FTE\. Confirm actual salary\./, (m) =>
     `Dolna granica (${m[1]} zł) jest poniżej proporcjonalnego minimum ${m[2]} zł dla ${m[3]} etatu. Potwierdź rzeczywiste wynagrodzenie.`],
-  [/Night work for minors \((<18)\) on uop is generally prohibited \((.+)\)\. Confirm exact shift hours and any exceptions\./, (m) =>
+  [/Night work for minors \(<18\) on uop is generally prohibited \((.+)\)\. Confirm exact shift hours and any exceptions\./, (m) =>
     `Praca w nocy osób poniżej 18 lat przy umowie o pracę jest co do zasady zakazana (${m[1]}). Potwierdź dokładne godziny i ewentualne wyjątki.`],
   [/Night work cue found for age <18\. Labor Code art\. 203 KP applies strictly to uop, not automatically to (.+) — verify exact hours and contract nature\./, (m, lang) =>
     `Wykryto wzmiankę o pracy nocnej dla osoby poniżej 18 lat. Art. 203 KP dotyczy ściśle umowy o pracę, nie automatycznie ${translateReportLabel(m[1], lang)} — zweryfikuj godziny i charakter umowy.`],
@@ -583,6 +699,13 @@ export function translateReportLabel(value, lang = currentLang) {
 export function translateReportText(value, lang = currentLang) {
   if (lang !== 'pl' || typeof value !== 'string') return value;
   if (PL_REPORT_TEXT.has(value)) return PL_REPORT_TEXT.get(value);
+  for (const [pattern, replacement] of PL_PERIOD_REPORT_PATTERNS) {
+    const match = value.match(pattern);
+    if (match) {
+      if (match[1]) match[1] = translatePeriodLabel(match[1]);
+      return replacement(match, lang);
+    }
+  }
   for (const [pattern, replacement] of PL_DYNAMIC_PATTERNS) {
     const match = value.match(pattern);
     if (match) return replacement(match, lang);
