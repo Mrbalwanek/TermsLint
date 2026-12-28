@@ -186,16 +186,120 @@ body {
 
 .flags-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
 .flag-item {
   min-width: 0;
+  padding: 18px;
+}
+
+.flag-top {
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.flag-id {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.flag-sev {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.flag-quote {
+  margin: 10px 0;
+  padding: 10px 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.flag-reason {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.flag-meta {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .summary-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.summary-box {
+  padding: 18px;
+}
+
+.summary-box .section-label {
+  font-size: 13px;
+}
+
+.summary-status {
+  font-family: var(--font-sans);
+  font-size: 15px;
+}
+
+.summary-list,
+.notes-list {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.notes-list {
+  margin: 8px 0 24px;
+}
+
+#employer-message {
+  margin-top: 8px;
+  padding: 20px;
+}
+
+#employer-message > strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+
+#employer-message > .field-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#employer-message textarea {
+  margin-top: 12px;
+}
+
+.employer-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.employer-message-actions .btn {
+  flex: 0 0 auto;
+}
+
+.employer-message-status {
+  flex: 1 1 240px;
+  min-height: 1.5em;
+  margin: 0 !important;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .footer {
@@ -210,7 +314,7 @@ body {
   }
 
   .flags-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -277,6 +381,19 @@ body {
 
   .btn {
     text-align: center;
+  }
+
+  .employer-message-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .employer-message-actions .btn {
+    width: 100%;
+  }
+
+  .employer-message-status {
+    flex-basis: auto;
   }
 }
 

@@ -231,8 +231,74 @@
   background: var(--review-bg);
 }
 
+.dashboard-flag {
+  padding: 16px;
+}
+
+.dashboard-flag strong {
+  font-size: 15px;
+}
+
 .dashboard-flag p {
   margin-top: var(--space-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.scholarship-evidence > summary {
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-weight: 700;
+}
+
+.scholarship-evidence-content {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.scholarship-evidence-group {
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.scholarship-evidence-group h5 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.scholarship-evidence-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scholarship-evidence-item {
+  padding: 10px 12px;
+  border-left: 3px solid var(--line-strong);
+  background: var(--sheet);
+}
+
+.scholarship-evidence-item strong {
+  display: block;
+  font-size: 13px;
+}
+
+.scholarship-evidence-value {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.scholarship-evidence-item blockquote {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .source-guide {

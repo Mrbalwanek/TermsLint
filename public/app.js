@@ -490,7 +490,7 @@ function localizedText(value) {
 }
 
 function buildEmployerMessageSection(result) {
-  const section = el('section', 'missing-box');
+  const section = el('section', 'missing-box employer-message');
   section.id = 'employer-message';
   section.append(
     el('strong', null, tr('messageTitle')),
@@ -511,25 +511,35 @@ function buildEmployerMessageSection(result) {
 
   const copyButton = el('button', 'btn btn-secondary', tr('copyMessage'));
   copyButton.type = 'button';
-  const status = el('p', 'field-hint');
+  const actions = el('div', 'employer-message-actions');
+  const status = el('p', 'field-hint employer-message-status');
+  status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
   copyButton.addEventListener('click', async () => {
-    try {
-      if (globalThis.navigator?.clipboard?.writeText) {
+    let copied = false;
+    if (globalThis.navigator?.clipboard?.writeText) {
+      try {
         await globalThis.navigator.clipboard.writeText(message.text);
-      } else {
-        text.focus();
-        text.select();
-        if (!document.execCommand('copy')) throw new Error('copy failed');
+        copied = true;
+      } catch {
+        // The preview can deny clipboard access. Try the selection fallback.
       }
-      status.textContent = tr('copied');
-    } catch {
-      status.textContent = tr('copyError');
     }
+    if (!copied) {
+      text.focus();
+      text.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+    }
+    status.textContent = copied ? tr('copied') : tr('copyError');
   });
 
-  section.append(text, copyButton, status);
+  actions.append(copyButton, status);
+  section.append(text, actions);
   return section;
 }
 

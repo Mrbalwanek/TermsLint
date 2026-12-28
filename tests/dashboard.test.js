@@ -74,6 +74,8 @@ test('dashboard uses safe rendering, deterministic scholarships, and separate AP
   assert.ok(js.includes('termslint:source'));
   assert.ok(js.includes("parsed.protocol === 'https:'"));
   assert.ok(js.includes('requestPublicUrl'));
+  assert.ok(js.includes('renderScholarshipEvidence'));
+  assert.equal(js.includes('JSON.stringify(result.parsed'), false);
   assert.ok(js.includes('textContent'));
   assert.equal(js.includes('innerHTML'), false);
   assert.equal(js.includes('gb-partner'), false);
@@ -85,6 +87,7 @@ test('dashboard uses safe rendering, deterministic scholarships, and separate AP
   assert.ok(appJs.includes('sourceUrl: currentSourceUrl'));
   assert.ok(appJs.includes('fetchedAt: currentFetchedAt'));
   assert.ok(appJs.includes("setSourceMethod('offer', 'text')"));
+  assert.ok(appJs.includes('employer-message-actions'));
   const sourcePicker = read('../public/sourcePicker.js');
   assert.ok(sourcePicker.includes('export function setSourceMethod'));
   assert.ok(sourcePicker.includes('export function initSourcePickers'));

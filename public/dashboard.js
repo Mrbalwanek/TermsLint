@@ -102,12 +102,20 @@ async function readJson(response) {
 }
 
 async function requestPublicUrl(url) {
-  const response = await fetch('/api/fetch-url', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ url }),
-  });
+  let response;
+  try {
+    response = await fetch('/api/fetch-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+  } catch {
+    throw new Error(tr('apiUnavailable'));
+  }
   const data = await readJson(response);
+  if ([404, 405, 501].includes(response.status)) {
+    throw new Error(tr('apiUnavailable'));
+  }
   if (!response.ok || !data?.ok) {
     const fallback = tr('fetchPublicLinkStatusError', { status: response.status });
     throw new Error(asText(data?.error, fallback));
@@ -119,12 +127,20 @@ async function requestPublicUrl(url) {
 }
 
 async function requestWebSearch(query) {
-  const response = await fetch('/api/search-web', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query }),
-  });
+  let response;
+  try {
+    response = await fetch('/api/search-web', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query }),
+    });
+  } catch {
+    throw new Error(tr('apiUnavailable'));
+  }
   const data = await readJson(response);
+  if ([404, 405, 501].includes(response.status)) {
+    throw new Error(tr('apiUnavailable'));
+  }
   if (!response.ok || !data?.ok) {
     const fallback = tr('fetchWebSearchStatusError', { status: response.status });
     throw new Error(asText(data?.error, fallback));
@@ -414,6 +430,82 @@ function renderScholarshipErrors(errors, updateStatus = true) {
   }
 }
 
+const DOCUMENT_EVIDENCE_KEYS = {
+  application_form: 'documentApplicationForm',
+  income_proof: 'documentIncomeProof',
+  transcript: 'documentTranscript',
+  motivation_letter: 'documentMotivationLetter',
+  recommendation: 'documentRecommendation',
+  enrollment_cert: 'documentEnrollmentCert',
+};
+
+const ELIGIBILITY_EVIDENCE_KEYS = {
+  university_only: 'cueUniversityOnly',
+  high_school_only: 'cueHighSchoolOnly',
+  age_18_plus: 'cueAge18Plus',
+  income_limit_mentioned: 'cueIncomeLimit',
+};
+
+const PERIOD_EVIDENCE_KEYS = {
+  monthly: 'periodMonthly',
+  yearly: 'periodYearly',
+  one_time_or_unspecified: 'periodOneTime',
+};
+
+function makeEvidenceGroup(titleKey, items) {
+  if (!items.length) return null;
+  const section = make('section', 'scholarship-evidence-group');
+  section.appendChild(make('h5', null, tr(titleKey)));
+  const list = make('ul', 'scholarship-evidence-list');
+  for (const item of items) {
+    const row = make('li', 'scholarship-evidence-item');
+    if (item.label) row.appendChild(make('strong', null, item.label));
+    if (item.value !== undefined && item.value !== null && item.value !== '') {
+      row.appendChild(makeRaw('span', 'scholarship-evidence-value', item.value));
+    }
+    if (item.quote) row.appendChild(makeRaw('blockquote', null, `“${item.quote}”`));
+    list.appendChild(row);
+  }
+  section.appendChild(list);
+  return section;
+}
+
+function renderScholarshipEvidence(parsed) {
+  const details = make('details', 'scholarship-evidence');
+  details.appendChild(make('summary', null, 'Evidence from the text'));
+  const body = make('div', 'scholarship-evidence-content');
+  const groups = [
+    makeEvidenceGroup('evidenceDeadlines', (parsed.deadlines || []).map((item) => ({
+      value: item.date,
+      quote: item.quote,
+    }))),
+    makeEvidenceGroup('evidenceMinimumGpa', parsed.minGpa !== null && parsed.minGpa !== undefined
+      ? [{ value: parsed.minGpa, quote: parsed.minGpaQuote }]
+      : []),
+    makeEvidenceGroup('evidenceRequiredDocuments', (parsed.requiredDocs || []).map((item) => ({
+      label: tr(DOCUMENT_EVIDENCE_KEYS[item.id] || item.id),
+      quote: item.quote,
+    }))),
+    makeEvidenceGroup('evidenceAmounts', (parsed.amounts || []).map((item) => ({
+      value: `${item.value} ${item.currency} (${tr(PERIOD_EVIDENCE_KEYS[item.period] || 'periodOneTime')})`,
+      quote: item.quote,
+    }))),
+    makeEvidenceGroup('evidenceEligibility', (parsed.eligibilityCues || []).map((item) => ({
+      label: tr(ELIGIBILITY_EVIDENCE_KEYS[item.tag] || item.tag),
+      quote: item.quote,
+    }))),
+  ];
+  let groupCount = 0;
+  for (const group of groups) {
+    if (!group) continue;
+    body.appendChild(group);
+    groupCount += 1;
+  }
+  if (groupCount === 0) body.appendChild(make('p', null, 'No additional evidence was detected.'));
+  details.appendChild(body);
+  return details;
+}
+
 function renderScholarship(result, updateStatus = true) {
   currentScholarshipResult = result;
   currentScholarshipErrors = null;
@@ -465,10 +557,7 @@ function renderScholarship(result, updateStatus = true) {
     scholarshipResult.appendChild(make('p', null, 'No textual flags found. This does not guarantee eligibility.'));
   }
 
-  const details = make('details');
-  details.appendChild(make('summary', null, 'Evidence from the text'));
-  details.appendChild(makeRaw('pre', null, JSON.stringify(result.parsed, null, 2)));
-  scholarshipResult.appendChild(details);
+  scholarshipResult.appendChild(renderScholarshipEvidence(result.parsed || {}));
 
   if (result.notes?.length) {
     const notes = make('ul');
