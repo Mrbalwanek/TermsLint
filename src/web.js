@@ -70,12 +70,15 @@ function htmlAttribute(attributes, name) {
   return match ? decodeEntities(match[1] ?? match[2] ?? match[3] ?? '') : '';
 }
 
+function isProviderChallenge(html) {
+  return /(?:captcha|challenge|anomaly|verify your browser|sprawdź, czy nie jesteś robotem)/i.test(html);
+}
+
 // DuckDuckGo's HTML result page is used only as a no-key fallback. Pair title
 // and snippet anchors by their result order and unwrap its uddg redirect links.
 export function parseDuckDuckGoResults(html) {
   if (typeof html !== 'string' || !/<html\b/i.test(html)) return null;
-  const hasResultAnchors = /class=["'][^"']*result__a/i.test(html);
-  if (!hasResultAnchors && /(?:captcha|challenge|anomaly|verify your browser)/i.test(html)) return null;
+  if (isProviderChallenge(html)) return null;
 
   const titles = [];
   const snippets = [];
@@ -87,8 +90,15 @@ export function parseDuckDuckGoResults(html) {
         url: duckDuckGoTarget(htmlAttribute(match[1], 'href')),
       });
     }
+  }
+
+  // Snippets may be anchors or divs, and providers may add classes or spaces
+  // around attributes without changing the meaning of the markup.
+  const snippetPattern = /<(a|div)\b([^>]*result__snippet[^>]*)>([\s\S]*?)<\/\1\s*>/gi;
+  for (const match of html.matchAll(snippetPattern)) {
+    const classes = htmlAttribute(match[2], 'class');
     if (/(?:^|\s)result__snippet(?:\s|$)/.test(classes)) {
-      snippets.push(htmlToText(match[2]));
+      snippets.push(htmlToText(match[3]));
     }
   }
   if (titles.length === 0) {
@@ -112,7 +122,7 @@ export function parseDuckDuckGoResults(html) {
 
 function testElementText(html, testId) {
   const match = html.match(new RegExp(
-    `<([a-z][\\w-]*)\\b[^>]*\\bdata-test=["']${testId}["'][^>]*>([\\s\\S]*?)<\\/\\1\\s*>`,
+    `<([a-z][\\w-]*)\\b[^>]*\\bdata-test\\s*=\\s*["']${testId}["'][^>]*>([\\s\\S]*?)<\\/\\1\\s*>`,
     'i',
   ));
   return match ? htmlToText(match[2]).trim() : '';
@@ -123,13 +133,13 @@ function testElementText(html, testId) {
 // a job offer. The parser returns data only and never executes page markup.
 export function parsePracujJobOffers(html) {
   if (typeof html !== 'string' || !/<html\b/i.test(html)) return null;
-  const hasOfferSection = /data-test=["'](?:section-offers|default-offer|positioned-offer)["']/i.test(html);
+  if (isProviderChallenge(html)) return null;
+  const hasOfferSection = /data-test\s*=\s*["'](?:section-offers|default-offer|positioned-offer)["']/i.test(html);
   if (!hasOfferSection) {
-    if (/captcha|challenge|anomaly|verify your browser/i.test(html)) return null;
     return /no results|brak wynik|nie znaleziono/i.test(html) ? [] : null;
   }
 
-  const titlePattern = /<a\b([^>]*\bdata-test=["']link-offer-title["'][^>]*)>([\s\S]*?)<\/a\s*>/gi;
+  const titlePattern = /<a\b([^>]*\bdata-test\s*=\s*["']link-offer-title["'][^>]*)>([\s\S]*?)<\/a\s*>/gi;
   const matches = [...html.matchAll(titlePattern)];
   const results = [];
   const seenUrls = new Set();
@@ -146,6 +156,8 @@ export function parsePracujJobOffers(html) {
     }
     if (
       parsed.protocol !== 'https:'
+      || parsed.username
+      || parsed.password
       || !['www.pracuj.pl', 'pracuj.pl'].includes(parsed.hostname)
       || !parsed.pathname.startsWith('/praca/')
       || !parsed.pathname.includes(',oferta,')
@@ -165,7 +177,7 @@ export function parsePracujJobOffers(html) {
     const region = testElementText(tile, 'text-region');
     const salary = testElementText(tile, 'offer-salary');
     const details = [];
-    for (const detail of tile.matchAll(/<li\b[^>]*\bdata-test=["']offer-additional-info-\d+["'][^>]*>([\s\S]*?)<\/li\s*>/gi)) {
+    for (const detail of tile.matchAll(/<li\b[^>]*\bdata-test\s*=\s*["']offer-additional-info-\d+["'][^>]*>([\s\S]*?)<\/li\s*>/gi)) {
       const text = htmlToText(detail[1]).trim();
       if (text) details.push(text);
     }
