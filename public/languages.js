@@ -677,7 +677,7 @@ const FIELD_HELP_TRANSLATIONS = {
     helpSmallContract: 'This asks about one contract of up to PLN 200 gross, not your monthly salary. Special tax conditions apply; this is not a general tax exemption.',
     helpNonEmployee: 'Choose Yes if you perform the work as a contractor rather than an employee. This is needed for the specific small-contract check.',
     helpNonResident: 'Flat-rate tax and tax residency are special rules. “Non-resident” does not simply mean a foreign citizen. If you are unsure, choose “Not provided”.',
-    helpScholarshipMonths: 'Number of months covered by the PLN simulation. Use a positive whole number.',
+    helpScholarshipMonths: 'Enter how many months you want to include in the calculation. TermsLint multiplies the monthly PLN amount by this number. Example: 500 PLN/month × 10 months = 5,000 PLN total. This is an estimate, not a guaranteed payment or an official scholarship duration. Enter a positive whole number.',
   },
   pl: {
     payoutDateUnknown: 'Nie wiem',
@@ -692,7 +692,7 @@ const FIELD_HELP_TRANSLATIONS = {
     helpSmallContract: 'To pytanie o jedną umowę do 200 zł brutto, nie o miesięczną pensję. Obowiązują szczególne warunki podatkowe; nie jest to ogólne zwolnienie z podatku.',
     helpNonEmployee: 'Wybierz „Tak”, jeśli wykonujesz pracę jako wykonawca, a nie jako pracownik. To potrzebne do konkretnego sprawdzenia małej umowy.',
     helpNonResident: 'Zryczałtowany podatek i rezydencja podatkowa to specjalne zasady. „Nierezydent” nie oznacza tylko obcokrajowca. Jeśli masz wątpliwości, wybierz „Nie podano”.',
-    helpScholarshipMonths: 'Liczba miesięcy objętych symulacją PLN. Wpisz dodatnią liczbę całkowitą.',
+    helpScholarshipMonths: 'Wpisz, przez ile miesięcy chcesz przeliczyć stypendium. TermsLint pomnoży kwotę zł/mies. przez tę liczbę. Przykład: 500 zł/mies. × 10 miesięcy = 5000 zł łącznie. To szacunek, nie gwarancja wypłaty ani oficjalny czas trwania stypendium. Wpisz dodatnią liczbę całkowitą.',
   },
 };
 

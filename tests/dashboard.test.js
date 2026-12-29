@@ -118,8 +118,8 @@ test('UI labels explain the simulation field and offer search', () => {
   const languages = read('../public/languages.js');
   assert.ok(languages.includes("scholarshipMonthsLabel: 'Liczba miesięcy symulacji PLN'"));
   assert.ok(languages.includes("scholarshipMonthsLabel: 'PLN simulation months'"));
-  assert.ok(languages.includes("helpScholarshipMonths: 'Liczba miesięcy objętych symulacją PLN. Wpisz dodatnią liczbę całkowitą.'"));
-  assert.ok(languages.includes("helpScholarshipMonths: 'Number of months covered by the PLN simulation. Use a positive whole number.'"));
+  assert.ok(languages.includes("helpScholarshipMonths: 'Wpisz, przez ile miesięcy chcesz przeliczyć stypendium. TermsLint pomnoży kwotę zł/mies. przez tę liczbę. Przykład: 500 zł/mies. × 10 miesięcy = 5000 zł łącznie. To szacunek, nie gwarancja wypłaty ani oficjalny czas trwania stypendium. Wpisz dodatnią liczbę całkowitą.'"));
+  assert.ok(languages.includes("helpScholarshipMonths: 'Enter how many months you want to include in the calculation. TermsLint multiplies the monthly PLN amount by this number. Example: 500 PLN/month × 10 months = 5,000 PLN total. This is an estimate, not a guaranteed payment or an official scholarship duration. Enter a positive whole number.'"));
   assert.ok(languages.includes("offerSearchTitle: 'Znajdź oferty pracy'"));
   assert.ok(languages.includes("likelyListing: 'Prawdopodobna oferta lub dokument'"));
   assert.ok(languages.includes("openPage: 'Otwórz stronę'"));
