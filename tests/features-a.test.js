@@ -148,6 +148,14 @@ test('dashboard templates and API errors translate without losing values', () =>
     translateDashboardText('GradBuddy request failed (429).', 'pl'),
     'Żądanie GradBuddy nie powiodło się (kod 429).',
   );
+  assert.equal(
+    translateDashboardText('monthsCount must be a positive whole number when payoutPeriod is custom.', 'pl'),
+    'Wpisz dodatnią liczbę całkowitą miesięcy dla opcji „Inna liczba miesięcy”.',
+  );
+  assert.equal(
+    translateDashboardText('payoutPeriod is not supported.', 'pl'),
+    'payoutPeriod nie jest obsługiwany.',
+  );
 });
 
 test('scholarship engine messages have Polish UI translations and no raw status codes', () => {

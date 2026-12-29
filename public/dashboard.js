@@ -403,6 +403,26 @@ const useUrlText = byId('use-url-text');
 const scholarshipText = byId('scholarship-text');
 const scholarshipStatus = byId('scholarship-status');
 const scholarshipResult = byId('scholarship-result');
+const scholarshipPayoutPeriod = byId('scholarship-months');
+const scholarshipCustomMonthsField = byId('scholarship-custom-months-field');
+const scholarshipCustomMonths = byId('scholarship-months-custom');
+
+function updatePayoutPeriodField() {
+  const isCustom = scholarshipPayoutPeriod.value === 'custom';
+  scholarshipCustomMonthsField.hidden = !isCustom;
+  scholarshipCustomMonths.required = isCustom;
+  scholarshipCustomMonths.disabled = !isCustom;
+}
+
+scholarshipPayoutPeriod.addEventListener('change', updatePayoutPeriodField);
+scholarshipCustomMonths.addEventListener('invalid', (event) => {
+  event.preventDefault();
+  currentScholarshipResult = null;
+  currentScholarshipErrors = null;
+  scholarshipResult.hidden = true;
+  setStatus(scholarshipStatus, tr('scholarshipCustomMonthsError'), 'error');
+});
+updatePayoutPeriodField();
 
 function loadOfferText(text, source) {
   setSourceMethod('offer', 'text');
@@ -633,12 +653,25 @@ function renderScholarship(result, updateStatus = true) {
   if (result.localSimulation) {
     const simulation = result.localSimulation;
     const box = make('section', 'dashboard-summary-item');
-    box.appendChild(make('strong', null, 'Local PLN Simulation (estimate only)'));
-    box.appendChild(make('span', null, tr('localSimulationSummary', {
-      monthlyPLN: simulation.monthlyPLN,
-      months: simulation.months,
-      estimatedTotalPLN: simulation.estimatedTotalPLN,
-    })));
+    box.appendChild(make('strong', null, tr('localSimulationTitle')));
+    if (simulation.estimatedTotalPLN !== undefined && simulation.months !== undefined) {
+      box.appendChild(makeRaw('span', null, tr('localSimulationSummary', {
+        monthlyPLN: simulation.monthlyPLN,
+        months: simulation.months,
+        estimatedTotalPLN: simulation.estimatedTotalPLN,
+      })));
+    } else {
+      const amounts = simulation.amountsPLN?.length
+        ? simulation.amountsPLN
+        : [{ value: simulation.amountPLN, period: simulation.sourcePeriod }];
+      for (const amount of amounts) {
+        const period = tr(PERIOD_EVIDENCE_KEYS[amount.period] || 'periodOneTime');
+        box.appendChild(makeRaw('span', 'dashboard-simulation-amount', tr('localSimulationAmount', {
+          amountPLN: amount.value,
+          period,
+        })));
+      }
+    }
     scholarshipResult.appendChild(box);
   }
 
@@ -696,11 +729,21 @@ byId('scholarship-form').addEventListener('submit', (event) => {
     const gpa = optionalNumber('scholarship-gpa', tr('gpaShort'));
     if (ageYears !== undefined) context.ageYears = ageYears;
     if (gpa !== undefined) context.gpa = gpa;
-    const monthsCount = Number(byId('scholarship-months').value);
-    if (!Number.isFinite(monthsCount) || monthsCount <= 0) {
-      throw new Error(tr('monthsPositiveError'));
+    const payoutPeriod = scholarshipPayoutPeriod.value;
+    context.payoutPeriod = payoutPeriod;
+    if (payoutPeriod === 'custom') {
+      const rawMonthsCount = scholarshipCustomMonths.value.trim();
+      const monthsCount = Number(rawMonthsCount);
+      if (
+        rawMonthsCount === ''
+        || !Number.isFinite(monthsCount)
+        || !Number.isInteger(monthsCount)
+        || monthsCount <= 0
+      ) {
+        throw new Error(tr('scholarshipCustomMonthsError'));
+      }
+      context.monthsCount = monthsCount;
     }
-    context.monthsCount = monthsCount;
 
     const result = evaluateScholarship({ rawText, context, ...scholarshipSource });
     if (!result.ok) {

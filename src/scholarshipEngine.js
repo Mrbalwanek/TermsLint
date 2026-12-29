@@ -9,6 +9,18 @@ const EDUCATION_STATUSES = new Set([
   'unknown',
 ]);
 
+const PAYOUT_PERIODS = new Set([
+  'none',
+  'one_time',
+  'school_year',
+  'calendar_year',
+  'custom',
+]);
+const FIXED_PAYOUT_MONTHS = {
+  school_year: 10,
+  calendar_year: 12,
+};
+
 function isValidIsoDate(value) {
   if (typeof value !== 'string') return false;
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -71,6 +83,19 @@ export function evaluateScholarship(input) {
     && !EDUCATION_STATUSES.has(ctx.educationStatus)
   ) {
     errors.push('educationStatus is not supported.');
+  }
+  const payoutPeriod = ctx.payoutPeriod === undefined ? 'none' : ctx.payoutPeriod;
+  if (!PAYOUT_PERIODS.has(payoutPeriod)) {
+    errors.push('payoutPeriod is not supported.');
+  }
+  if (
+    payoutPeriod === 'custom'
+    && (typeof ctx.monthsCount !== 'number'
+      || !Number.isFinite(ctx.monthsCount)
+      || !Number.isInteger(ctx.monthsCount)
+      || ctx.monthsCount <= 0)
+  ) {
+    errors.push('monthsCount must be a positive whole number when payoutPeriod is custom.');
   }
   if (errors.length > 0) return { ok: false, errors };
 
@@ -213,19 +238,38 @@ export function evaluateScholarship(input) {
     status = 'needs_review';
   }
 
-  // Clearly labeled local PLN simulation, separate from any US college API data.
-  const plnMonthly = parsed.amounts.find((a) => a.currency === 'PLN' && a.period === 'monthly');
-  const months = typeof ctx.monthsCount === 'number'
-    && Number.isFinite(ctx.monthsCount)
-    && ctx.monthsCount > 0
+  // Only the explicit school-year, full-year, or custom period multiplies an amount.
+  // With no period selected, show the amount found in the text and do not infer a
+  // monthly salary, official scholarship duration, or guaranteed payout schedule.
+  const multipliesMonthly = payoutPeriod === 'school_year'
+    || payoutPeriod === 'calendar_year'
+    || payoutPeriod === 'custom';
+  const monthlyPlnAmounts = parsed.amounts.filter(
+    (amount) => amount.currency === 'PLN' && amount.period === 'monthly',
+  );
+  const plnAmounts = parsed.amounts.filter((amount) => amount.currency === 'PLN');
+  const sourceAmounts = multipliesMonthly && monthlyPlnAmounts.length > 0
+    ? monthlyPlnAmounts
+    : plnAmounts;
+  const canMultiply = multipliesMonthly && monthlyPlnAmounts.length > 0;
+  const months = payoutPeriod === 'custom'
     ? ctx.monthsCount
-    : 10;
-  const localSimulation = plnMonthly
+    : FIXED_PAYOUT_MONTHS[payoutPeriod];
+  const sourceAmount = sourceAmounts[0];
+  const localSimulation = sourceAmount
     ? {
         label: 'Local PLN Simulation (estimate only, separate from US college comparisons)',
-        monthlyPLN: plnMonthly.value,
-        months,
-        estimatedTotalPLN: Math.round(plnMonthly.value * months * 100) / 100,
+        payoutPeriod,
+        amountPLN: sourceAmount.value,
+        sourcePeriod: sourceAmount.period,
+        amountsPLN: sourceAmounts.map(({ value, period }) => ({ value, period })),
+        ...(canMultiply
+          ? {
+              monthlyPLN: sourceAmount.value,
+              months,
+              estimatedTotalPLN: Math.round(sourceAmount.value * months * 100) / 100,
+            }
+          : {}),
       }
     : null;
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
 import { parseScholarshipText } from '../src/scholarshipParser.js';
 
-test('extracts Polish deadline, monthly amount, docs, and calculates local PLN simulation', () => {
+test('extracts Polish deadline, monthly amount, docs, and calculates the selected school-year estimate', () => {
   const res = evaluateScholarship({
     rawText:
       'Stypendium dla uczniów szkół średnich: 500 zł miesięcznie. Średnia ocen min. 4,50. Termin składania wniosków: 31 stycznia 2027. Wymagane dokumenty: wniosek, świadectwo oraz zaświadczenie ze szkoły.',
@@ -12,7 +12,7 @@ test('extracts Polish deadline, monthly amount, docs, and calculates local PLN s
       ageYears: 17,
       educationStatus: 'high_school',
       gpa: 4.8,
-      monthsCount: 10,
+      payoutPeriod: 'school_year',
     },
   });
 
@@ -25,6 +25,47 @@ test('extracts Polish deadline, monthly amount, docs, and calculates local PLN s
     ['application_form', 'enrollment_cert', 'transcript'],
   );
   assert.equal(res.status, 'no_flags_found');
+});
+
+test('shows the amount found without multiplying by default or for one-time payouts', () => {
+  const rawText = 'Scholarship of 500 zł miesięcznie. Apply by 2027-01-31.';
+  for (const payoutPeriod of [undefined, 'none', 'one_time']) {
+    const context = { todayDate: '2026-12-28' };
+    if (payoutPeriod) context.payoutPeriod = payoutPeriod;
+    const res = evaluateScholarship({ rawText, context });
+    assert.equal(res.ok, true);
+    assert.equal(res.localSimulation.payoutPeriod, payoutPeriod || 'none');
+    assert.equal(res.localSimulation.amountPLN, 500);
+    assert.equal(res.localSimulation.sourcePeriod, 'monthly');
+    assert.equal(res.localSimulation.estimatedTotalPLN, undefined);
+    assert.equal(res.localSimulation.months, undefined);
+  }
+});
+
+test('multiplies only the selected fixed or custom monthly estimate', () => {
+  const rawText = 'Scholarship of 500 zł miesięcznie. Apply by 2027-01-31.';
+  for (const [payoutPeriod, monthsCount, estimatedTotalPLN] of [
+    ['school_year', undefined, 5000],
+    ['calendar_year', undefined, 6000],
+    ['custom', 7, 3500],
+  ]) {
+    const context = { todayDate: '2026-12-28', payoutPeriod };
+    if (monthsCount !== undefined) context.monthsCount = monthsCount;
+    const res = evaluateScholarship({ rawText, context });
+    assert.equal(res.localSimulation.monthlyPLN, 500);
+    assert.equal(res.localSimulation.months, monthsCount || (payoutPeriod === 'calendar_year' ? 12 : 10));
+    assert.equal(res.localSimulation.estimatedTotalPLN, estimatedTotalPLN);
+  }
+});
+
+test('does not invent a monthly multiplication for yearly or unspecified amounts', () => {
+  const res = evaluateScholarship({
+    rawText: 'Scholarship of 2 000 zł rocznie. Apply by 2027-01-31.',
+    context: { todayDate: '2026-12-28', payoutPeriod: 'school_year' },
+  });
+  assert.equal(res.localSimulation.amountPLN, 2000);
+  assert.equal(res.localSimulation.sourcePeriod, 'yearly');
+  assert.equal(res.localSimulation.estimatedTotalPLN, undefined);
 });
 
 test('flags passed deadline, low GPA, and university-only mismatch', () => {
@@ -179,7 +220,7 @@ test('keeps source metadata and excludes USD from local PLN simulation', () => {
     sourceMode: 'live',
     sourceUrl: 'https://example.com/scholarship',
     fetchedAt: '2026-12-28T12:00:00.000Z',
-    context: { todayDate: '2026-12-28', monthsCount: 10 },
+    context: { todayDate: '2026-12-28', payoutPeriod: 'school_year' },
   });
   assert.equal(res.sourceMode, 'live');
   assert.equal(res.sourceUrl, 'https://example.com/scholarship');
@@ -210,4 +251,26 @@ test('rejects invalid profile input instead of returning a clean result', () => 
     evaluateScholarship({ ...base, context: { ...base.context, educationStatus: 'college' } }).ok,
     false,
   );
+});
+
+test('requires a positive whole number only for a custom payout period', () => {
+  const base = {
+    rawText: 'Apply by 2027-01-31. 500 zł miesięcznie.',
+    context: { todayDate: '2026-12-28', payoutPeriod: 'custom' },
+  };
+  for (const monthsCount of [undefined, 0, -1, 1.5, Number.NaN]) {
+    const context = { ...base.context };
+    if (monthsCount !== undefined) context.monthsCount = monthsCount;
+    const res = evaluateScholarship({ ...base, context });
+    assert.equal(res.ok, false);
+    assert.ok(res.errors.includes('monthsCount must be a positive whole number when payoutPeriod is custom.'));
+  }
+  assert.equal(evaluateScholarship({
+    ...base,
+    context: { ...base.context, payoutPeriod: 'unknown' },
+  }).ok, false);
+  assert.equal(evaluateScholarship({
+    ...base,
+    context: { todayDate: '2026-12-28', payoutPeriod: 'none', monthsCount: -1 },
+  }).ok, true);
 });

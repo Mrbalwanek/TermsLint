@@ -642,8 +642,18 @@
               </select>
             </label>
             <div class="dashboard-field">
-              <label class="field-label" for="scholarship-months"><span data-lang-text="scholarshipMonthsLabel">PLN simulation months</span></label>
-              <input id="scholarship-months" type="number" min="1" step="1" value="10" required />
+              <label class="field-label" for="scholarship-months"><span data-lang-text="scholarshipMonthsLabel">Payout period (optional estimate)</span></label>
+              <select id="scholarship-months">
+                <option value="none" data-lang-text="payoutPeriodNone" selected>Not provided / do not multiply</option>
+                <option value="one_time" data-lang-text="payoutPeriodOneTime">One-time</option>
+                <option value="school_year" data-lang-text="payoutPeriodSchoolYear">School year (10 months)</option>
+                <option value="calendar_year" data-lang-text="payoutPeriodCalendarYear">Full year (12 months)</option>
+                <option value="custom" data-lang-text="payoutPeriodCustom">Other number of months</option>
+              </select>
+              <div id="scholarship-custom-months-field" hidden>
+                <label class="field-label" for="scholarship-months-custom"><span data-lang-text="scholarshipCustomMonthsLabel">Other number of months</span></label>
+                <input id="scholarship-months-custom" type="number" min="1" step="1" inputmode="numeric" disabled />
+              </div>
             </div>
           </div>
           <div class="dashboard-actions">

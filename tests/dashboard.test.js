@@ -116,10 +116,14 @@ test('dashboard uses safe rendering, deterministic scholarships, and separate AP
 
 test('UI labels explain the simulation field and offer search', () => {
   const languages = read('../public/languages.js');
-  assert.ok(languages.includes("scholarshipMonthsLabel: 'Liczba miesięcy symulacji PLN'"));
-  assert.ok(languages.includes("scholarshipMonthsLabel: 'PLN simulation months'"));
-  assert.ok(languages.includes("helpScholarshipMonths: 'Wpisz, przez ile miesięcy chcesz przeliczyć stypendium. TermsLint pomnoży kwotę zł/mies. przez tę liczbę. Przykład: 500 zł/mies. × 10 miesięcy = 5000 zł łącznie. To szacunek, nie gwarancja wypłaty ani oficjalny czas trwania stypendium. Wpisz dodatnią liczbę całkowitą.'"));
-  assert.ok(languages.includes("helpScholarshipMonths: 'Enter how many months you want to include in the calculation. TermsLint multiplies the monthly PLN amount by this number. Example: 500 PLN/month × 10 months = 5,000 PLN total. This is an estimate, not a guaranteed payment or an official scholarship duration. Enter a positive whole number.'"));
+  assert.ok(languages.includes("scholarshipMonthsLabel: 'Okres wypłaty (opcjonalny szacunek w zł)'"));
+  assert.ok(languages.includes("scholarshipMonthsLabel: 'Payout period (optional estimate)'"));
+  assert.ok(languages.includes("payoutPeriodNone: 'Nie podano / nie mnożyć'"));
+  assert.ok(languages.includes("payoutPeriodSchoolYear: 'Rok szkolny (10 mies.)'"));
+  assert.ok(languages.includes("payoutPeriodCalendarYear: 'Cały rok (12 mies.)'"));
+  assert.ok(languages.includes("payoutPeriodCustom: 'Inna liczba miesięcy'"));
+  assert.ok(languages.includes("helpScholarshipMonths: 'Wybierz, czy TermsLint ma pomnożyć kwotę zł/mies. „Nie podano” i „Jednorazowe” pokazują kwotę z tekstu bez mnożenia. „Rok szkolny” i „Cały rok” są opcjonalnymi szacunkami dla 10 lub 12 miesięcy; nie opisują oficjalnego czasu trwania stypendium ani gwarantowanych wypłat. Wybierz „Inna liczba miesięcy”, tylko aby wpisać własną dodatnią liczbę całkowitą.'"));
+  assert.ok(languages.includes("helpScholarshipMonths: 'Choose whether TermsLint should multiply a monthly PLN amount. “Not provided” and “One-time” show the amount found in the text without multiplying it. School year and Full year are optional estimates using 10 or 12 months; they do not describe an official scholarship duration or guaranteed payments. Choose “Other number of months” only to enter your own positive whole number.'"));
   assert.ok(languages.includes("offerSearchTitle: 'Znajdź oferty pracy'"));
   assert.ok(languages.includes("likelyListing: 'Prawdopodobna oferta lub dokument'"));
   assert.ok(languages.includes("openPage: 'Otwórz stronę'"));
@@ -129,6 +133,23 @@ test('UI labels explain the simulation field and offer search', () => {
   const html = read('../public/index.html');
   assert.ok(html.includes('data-lang-text="offerSearchTitle"'));
   assert.ok(html.includes('<div class="dashboard-field dashboard-field-college-id">'));
+});
+
+test('scholarship payout dropdown conditionally exposes custom months', () => {
+  const html = read('../public/index.html');
+  assert.ok(html.includes('<select id="scholarship-months">'));
+  for (const value of ['none', 'one_time', 'school_year', 'calendar_year', 'custom']) {
+    assert.ok(html.includes(`<option value="${value}"`), value);
+  }
+  assert.ok(html.includes('id="scholarship-custom-months-field" hidden'));
+  assert.ok(html.includes('id="scholarship-months-custom" type="number"'));
+  assert.equal(html.includes('id="scholarship-months" type="number"'), false);
+  const js = read('../public/dashboard.js');
+  assert.ok(js.includes("scholarshipPayoutPeriod.value === 'custom'"));
+  assert.ok(js.includes('context.payoutPeriod = payoutPeriod'));
+  assert.ok(js.includes('scholarshipCustomMonths.required = isCustom'));
+  assert.ok(js.includes('scholarshipCustomMonths.disabled = !isCustom'));
+  assert.ok(js.includes("tr('scholarshipCustomMonthsError')"));
 });
 
 test('static server serves the browser dashboard and scholarship engine', async () => {

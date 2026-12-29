@@ -16,7 +16,7 @@ Search the web, open a public link, or paste offer text. TermsLint parses the of
 
 ### Scholarships
 
-Search for, fetch, or paste scholarship text and regulations. The app extracts deadlines, required documents, GPA and eligibility cues, and can calculate a separate local PLN simulation when monthly PLN evidence is present.
+Search for, fetch, or paste scholarship text and regulations. The app extracts deadlines, required documents, GPA and eligibility cues. An optional payout-period selector shows amounts found without multiplying them, or calculates a separate local PLN estimate using 10, 12, or a custom number of months for monthly PLN evidence.
 
 ### US College Plan
 
