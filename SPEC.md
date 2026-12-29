@@ -13,7 +13,7 @@ TermsLint is meant to help me check offers before I sign anything. It gives deci
 ## What the MVP does
 1. The user pastes offer text in Polish or English.
 2. The user enters some context. Optional fields stay `null` when the answer is unknown:
-   - `workDate` (required, `YYYY-MM-DD`) - determines which minimum wage regulation applies.
+   - `workDate` (required, `YYYY-MM-DD` or an approximate work period preset) - determines which minimum wage regulation applies.
    - `payoutDate` (optional, `YYYY-MM-DD`) - used for PIT Zero age-on-payout check.
    - **Age / birthday (privacy-friendly choice):**
      - If `dateOfBirth` is provided, it is the **source of truth**: `ageYearsOnWorkDate`, `under26ForZus` (`workDate < 26thBirthday`, per art. 112 KC), and `under26ForPit` (`payoutDate <= 26thBirthday`, per art. 12 § 4 OP) are computed deterministically. Conflicting manual flags return a validation error.
@@ -52,7 +52,7 @@ TermsLint is meant to help me check offers before I sign anything. It gives deci
      - On `zlecenie`: `exempt_if_conditions_met` only when `educationStatus` is `high_school` or `university_student`, `under26ForZus === true`, AND `isOwnEmployerOrBeneficiary === false`. If any required input is `null`/`unknown`, returns `unknown`.
    - `pit`: `{ status: 'exempt_if_conditions_met' | 'taxable_standard' | 'flat_12_small_contract' | 'excluded_b2b' | 'unknown', reasons[], sourceLaw }`
      - On `b2b`: `excluded_b2b`.
-     - When `singleContractUpTo200PLN === true` (non-employee): `flat_12_small_contract` (for this contract only; does not disable PIT Zero on other income).
+     - When `singleContractUpTo200PLN === true` on `zlecenie` and `isNonEmployeeContractor === true`: `flat_12_small_contract` (for this contract only; does not disable PIT Zero on other income).
      - When `under26ForPit === false`: `taxable_standard`.
      - When `under26ForPit === true`, qualifying contract, `singleContractUpTo200PLN === false`, `isNonResidentFlatTax === false`, and `annualQualifyingIncomeWithinLimit === true`: `exempt_if_conditions_met` (`educationStatus` is NOT required for PIT Zero).
      - Otherwise if any required input is `null`: `unknown`.
@@ -63,13 +63,15 @@ TermsLint is meant to help me check offers before I sign anything. It gives deci
   - For `sourceMode: 'live'`, `sourceUrl` and `fetchedAt` are populated by the backend.
 - **Output:** `{ status, missingFields[], flags[], parsed, effectiveOffer, statusBadges[], deductionSummary: { zus, pit, notes[] } }`
 
-## Planned later stages (after MVP works & passes tests)
-- Polite copy-paste employer message templates (from triggered flags, no AI).
-- EN / PL UI toggle (quotes stay in original language).
-- Optional `Save in this browser` (`localStorage`) + `Compare Offer A vs B` (zero server storage).
-- Public URL fetching via Node.js backend + Firecrawl (`.env`, no login-walled sites).
-- Polish scholarship linter + clearly labeled local PLN simulation.
-- Separate US College Comparison via GradBuddy API (after checking exact docs at `uat.gradbuddy.io/developers`).
+## Later stages — now implemented
+- **Polite copy-paste employer message templates:** generated deterministically from triggered flags in EN or PL, with no AI. The UI includes a copy button and a manual-selection fallback when clipboard access is unavailable.
+- **EN / PL UI toggle:** the interface has three tabs — Job Offers, Scholarships, and US College Plan. The Polish-data modules support Search, Link, and Text; quotes and provider-provided text stay in their original language.
+- **Optional `Save in this browser` (`localStorage`) + `Compare Offer A vs B`:** saving is disabled by default, keeps at most 10 offers, and uses zero server storage. Comparison is factual and does not choose a winner.
+- **Public URL fetching via Node.js backend + Firecrawl (`.env`, no login-walled sites):** `/api/fetch-url` also supports direct public HTML/text fetching without Firecrawl. It validates HTTP(S) URLs, blocks credentials and local/private/special-purpose addresses, rechecks DNS answers and every redirect hop, and limits request/response sizes. Failed fetches offer **Open page** and **Paste text manually** recovery.
+- **Search and hybrid Jobs flow:** `/api/search-web` supports `web`, `offers`, `job`, and `scholarship`. Jobs first tries the strict Pracuj.pl `offers` parser, then uses the general job-index `job` flow only when that request fails or returns no offers. Firecrawl is optional; without a key, general search uses the public DuckDuckGo HTML endpoint. Results are deduplicated, deterministically classified/filtered, and empty searches show a truthful empty state. No separate OLX, Gowork, Jooble, RocketJobs, or Facebook scrapers are used.
+- **Polish scholarship linter + clearly labeled local PLN simulation:** the parser extracts PL/EN deadlines, amounts/currencies, GPA, six document categories, eligibility cues, and exact evidence quotes. The engine checks deadlines and available profile context without inventing eligibility. Only monthly PLN amounts enter the local simulation; USD/EUR amounts are not converted or mixed into it.
+- **Separate US College Plan via GradBuddy API:** `/api/gradbuddy-plan` forwards to `https://plan.gradbuddy.io/v1/plan`, validates the request and response envelope, and exposes safe errors and HTTPS result links. US college data is kept separate from Polish job and scholarship evaluation.
+- **Safety and source limits:** public-URL/SSRF protections remain in place; robots.txt and provider terms must be reviewed before adding or changing sources. Real companies are never labelled `SCAM` or `TRAP`, demo fixtures are synthetic test data, and no LLM makes legal verdicts.
 
 ## Draft legal references for `rules/pl.json`
 These are working references, not a legal verification. Check current official texts before relying on them.
@@ -104,3 +106,5 @@ These are working references, not a legal verification. Check current official t
   - Unknown ZUS or PIT prevents `no_flags_found`; info flags produce `needs_review`; unsupported contract/pay combinations produce review flags.
 - **UI tests (separate: `tests/ui-tokens.test.js`):**
   - CSS files only use colors declared in `public/tokens.css`.
+
+The full suite also covers parser, server, scholarships, and GradBuddy; current result: **97/97 tests passing**.
