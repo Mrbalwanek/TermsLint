@@ -4,6 +4,7 @@
 
 const LEFT_BOUNDARY = '(?:^|[\\s(,;:])';
 const PL_WORD_END = '(?![a-ząćęłńóśźż])';
+const NUMBER_PATTERN = String.raw`(?:\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,2})?|[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)`;
 
 const CONTRACT_PATTERNS = [
   { type: 'uop', regex: /umow[aey]\s+o\s+prac[ęe]|(?<![a-z])uop(?![a-z])|employment\s+contract/i },
@@ -69,7 +70,18 @@ const PHRASE_PATTERNS = [
 
 function parseNumber(raw) {
   if (!raw) return null;
-  const normalized = raw.replace(/[\s\u00a0]+/g, '').replace(',', '.');
+  let normalized = String(raw).replace(/[\s\u00a0]+/g, '');
+  if (normalized.includes(',') && normalized.includes('.')) {
+    if (normalized.lastIndexOf(',') > normalized.lastIndexOf('.')) {
+      normalized = normalized.replace(/\./g, '').replace(',', '.');
+    } else {
+      normalized = normalized.replace(/,/g, '');
+    }
+  } else if (/^[1-9]\d{0,2}(?:\.\d{3})+$/.test(normalized)) {
+    normalized = normalized.replace(/\./g, '');
+  } else {
+    normalized = normalized.replace(',', '.');
+  }
   const num = Number(normalized);
   return Number.isFinite(num) ? num : null;
 }
@@ -102,7 +114,7 @@ function detectGrossNet(text) {
 }
 
 function detectHourlyPay(text) {
-  const numPart = '(?<![\\d.,])(\\d{1,5}(?:[.,]\\d{1,2})?)';
+  const numPart = `(?<![\\d.,])(${NUMBER_PATTERN})`;
   const currencyPart = '(?:z[łl]|pln)\\s*(?:(?:brutto|netto|gross|net)\\s*)?';
   // Longest unit forms first so quotes are not truncated ("godzinę" before "godz")
   const unitPart = `(?:\\/\\s*|\\s+(?:na|per|za)\\s+)(?:godzin[ęe]|godz\\.?|hour|hr|h)${PL_WORD_END}`;
@@ -130,7 +142,7 @@ function detectHourlyPay(text) {
 }
 
 function detectMonthlyPay(text) {
-  const numPart = '(?<![\\d.,])(\\d{1,2}[\\s\\u00a0]\\d{3}(?:[.,]\\d{1,2})?|\\d{3,5}(?:[.,]\\d{1,2})?)';
+  const numPart = `(?<![\\d.,])(${NUMBER_PATTERN})`;
   const currencyPart = '(?:z[łl]|pln)\\s*(?:(?:brutto|netto|gross|net)\\s*)?';
   // Longest forms first + trailing boundary so "mieszanina" does NOT match "mies"
   const unitPart =

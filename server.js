@@ -504,7 +504,50 @@ function validateGradbuddyBody(body) {
     }
   }
 
-  const payload = { person: body.person };
+  const person = body.person;
+  const allowedPersonKeys = new Set([
+    'college',
+    'major',
+    'degree_type',
+    'state',
+    'family_income',
+    'parent_contribution',
+  ]);
+  if (Object.keys(person).some((key) => !allowedPersonKeys.has(key))) {
+    return { ok: false, error: 'Only documented person fields are allowed.' };
+  }
+  for (const key of allowedPersonKeys) {
+    if (!Object.prototype.hasOwnProperty.call(person, key)) {
+      return { ok: false, error: `Missing required person field: ${key}.` };
+    }
+  }
+  if (!Number.isInteger(person.college) || person.college <= 0) {
+    return { ok: false, error: 'person.college must be a positive integer.' };
+  }
+  for (const key of ['major', 'degree_type']) {
+    if (typeof person[key] !== 'string' || person[key].trim() === '') {
+      return { ok: false, error: `person.${key} must be a non-empty string.` };
+    }
+  }
+  if (typeof person.state !== 'string' || !/^[A-Z]{2}$/.test(person.state)) {
+    return { ok: false, error: 'person.state must be a two-letter uppercase state code.' };
+  }
+  for (const key of ['family_income', 'parent_contribution']) {
+    if (typeof person[key] !== 'number' || !Number.isFinite(person[key]) || person[key] < 0) {
+      return { ok: false, error: `person.${key} must be a finite non-negative number.` };
+    }
+  }
+
+  const payload = {
+    person: {
+      college: person.college,
+      major: person.major.trim(),
+      degree_type: person.degree_type.trim(),
+      state: person.state,
+      family_income: person.family_income,
+      parent_contribution: person.parent_contribution,
+    },
+  };
   if (body.partner !== undefined) payload.partner = body.partner.trim();
   return { ok: true, payload };
 }

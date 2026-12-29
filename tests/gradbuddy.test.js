@@ -36,19 +36,21 @@ const planResponse = {
   link: { url: 'https://uat.gradbuddy.io/undergrad-planner?plan=test', partner: null },
 };
 
+const validPerson = {
+  college: 174066,
+  major: 'Economics',
+  degree_type: 'bachelors',
+  state: 'MN',
+  family_income: 48000,
+  parent_contribution: 2500,
+};
+
 test('POST /api/gradbuddy-plan forwards the documented request and preserves the plan response', async () => {
   let request;
   let firecrawlCalls = 0;
   const body = {
     partner: 'termslint-test',
-    person: {
-      college: 174066,
-      major: 'Economics',
-      degree_type: 'bachelors',
-      state: 'MN',
-      family_income: 48000,
-      parent_contribution: 2500,
-    },
+    person: { ...validPerson },
   };
   const gradbuddyFetchImpl = async (url, options) => {
     request = { url, options };
@@ -78,7 +80,7 @@ test('POST /api/gradbuddy-plan forwards the documented request and preserves the
   assert.equal(firecrawlCalls, 0);
 });
 
-test('POST /api/gradbuddy-plan rejects invalid envelopes without calling GradBuddy', async () => {
+test('POST /api/gradbuddy-plan rejects invalid envelopes and person data without calling GradBuddy', async () => {
   let calls = 0;
   const gradbuddyFetchImpl = async () => { calls += 1; throw new Error('must not fetch'); };
   await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
@@ -87,6 +89,15 @@ test('POST /api/gradbuddy-plan rejects invalid envelopes without calling GradBud
       { person: null },
       { person: {}, partner: '' },
       { person: {}, partner: 123 },
+      { person: {} },
+      { person: { college: 174066 } },
+      { person: { ...validPerson, college: 0 } },
+      { person: { ...validPerson, major: '' } },
+      { person: { ...validPerson, degree_type: '' } },
+      { person: { ...validPerson, state: 'M' } },
+      { person: { ...validPerson, family_income: -1 } },
+      { person: { ...validPerson, parent_contribution: '2500' } },
+      { person: { ...validPerson, unexpected: true } },
     ]) {
       const res = await postGradbuddy(baseUrl, body);
       assert.equal(res.status, 400);
@@ -122,7 +133,7 @@ test('POST /api/gradbuddy-plan sanitizes upstream errors', async () => {
     },
   });
   await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
-    const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+    const res = await postGradbuddy(baseUrl, { person: { ...validPerson } });
     assert.equal(res.status, 502);
     const data = await res.json();
     assert.equal(data.ok, false);
@@ -139,7 +150,7 @@ test('POST /api/gradbuddy-plan returns a safe timeout response', async () => {
     else options.signal.addEventListener('abort', abort, { once: true });
   });
   await withServer({ gradbuddyFetchImpl, gradbuddyTimeoutMs: 10 }, async (baseUrl) => {
-    const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+    const res = await postGradbuddy(baseUrl, { person: { ...validPerson } });
     assert.equal(res.status, 504);
     assert.equal((await res.json()).error, 'Timed out fetching plan via GradBuddy.');
   });
@@ -152,7 +163,7 @@ test('POST /api/gradbuddy-plan rejects invalid upstream JSON', async () => {
     text: async () => 'not json',
   });
   await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
-    const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+    const res = await postGradbuddy(baseUrl, { person: { ...validPerson } });
     assert.equal(res.status, 502);
     assert.equal((await res.json()).error, 'Could not fetch plan via GradBuddy.');
   });
@@ -165,7 +176,7 @@ test('POST /api/gradbuddy-plan rejects an oversized upstream response', async ()
     text: async () => 'x'.repeat(1_000_001),
   });
   await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
-    const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+    const res = await postGradbuddy(baseUrl, { person: { ...validPerson } });
     assert.equal(res.status, 422);
     assert.equal((await res.json()).error, 'GradBuddy response was too large.');
   });
@@ -182,7 +193,7 @@ test('POST /api/gradbuddy-plan does not turn an upstream error into ok: true', a
       text: async () => JSON.stringify(payload),
     });
     await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
-      const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+      const res = await postGradbuddy(baseUrl, { person: { ...validPerson } });
       assert.equal(res.status, 502);
       const data = await res.json();
       assert.equal(data.ok, false);
@@ -203,7 +214,7 @@ test('POST /api/gradbuddy-plan rejects non-HTTPS and malformed link URLs', async
       }),
     });
     await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
-      const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+      const res = await postGradbuddy(baseUrl, { person: { ...validPerson } });
       assert.equal(res.status, 502);
       const data = await res.json();
       assert.equal(data.ok, false);
@@ -227,7 +238,7 @@ test('POST /api/gradbuddy-plan checks Content-Length before reading the response
     },
   });
   await withServer({ gradbuddyFetchImpl }, async (baseUrl) => {
-    const res = await postGradbuddy(baseUrl, { person: { college: 174066 } });
+    const res = await postGradbuddy(baseUrl, { person: { ...validPerson } });
     assert.equal(res.status, 422);
     assert.equal((await res.json()).error, 'GradBuddy response was too large.');
   });
