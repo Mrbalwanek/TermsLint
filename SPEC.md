@@ -107,4 +107,4 @@ These are working references, not a legal verification. Check current official t
 - **UI tests (separate: `tests/ui-tokens.test.js`):**
   - CSS files only use colors declared in `public/tokens.css`.
 
-The full suite also covers parser, server, scholarships, and GradBuddy; current result: **97/97 tests passing**.
+The full suite also covers parser, server, scholarships, and GradBuddy; current result: **115/115 tests passing**.

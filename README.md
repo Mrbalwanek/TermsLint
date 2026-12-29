@@ -38,7 +38,6 @@ The current version includes the Polish rule configuration and offer engine, sep
 - Tests with the built-in `node --test` runner.
 - No backend npm dependencies are required; external HTTP services are optional or separately configured.
 - Rules live in `rules/pl.json`, and the browser entry point is `public/index.html`.
-- UI accessibility tests: Playwright + axe-core (devDependencies).
 
 ## Run it locally
 
@@ -180,7 +179,7 @@ npm test
 
 Tests use `node --test`, injected fetch/DNS mocks, and local HTTP servers. You do not need a real Firecrawl key or credits.
 
-Current version: 102/102 Node tests passing (npm test) and 5/5 UI accessibility checks passing with Playwright + axe-core (npm run test:ui).
+Current version: **115/115 tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, GradBuddy, server/SSRF protections, search classification/filtering, and UI token checks.
 
 Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, a real Pracuj.pl offers probe returned HTTP 200 with five canonical offer URLs.
 
