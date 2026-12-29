@@ -250,6 +250,23 @@ body {
   margin-top: 20px;
 }
 
+#compare-section > label[for='save-offers-toggle'] {
+  margin-top: var(--space-4);
+}
+
+#compare-section > .btn-secondary {
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+#compare-section > label[for='compare-b'] {
+  margin-top: var(--space-4);
+}
+
+#compare-section > .btn-primary {
+  margin-top: var(--space-4);
+}
+
 .summary-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;

@@ -89,6 +89,7 @@
 }
 
 .dashboard-form label,
+.dashboard-form .dashboard-field,
 .dashboard-result label {
   display: grid;
   gap: var(--space-2);
@@ -96,6 +97,35 @@
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
+}
+
+.dashboard-grid label,
+.dashboard-grid .dashboard-field {
+  align-content: start;
+}
+
+.dashboard-grid .dashboard-field > label,
+.dashboard-grid .field-label-row {
+  margin: 0;
+}
+
+.dashboard-grid label > span[data-lang-text]:first-child {
+  line-height: 22px;
+}
+
+@media (min-width: 601px) {
+  .dashboard-grid .field-help-popup {
+    right: auto;
+    left: 50%;
+    width: min(300px, calc(100vw - 48px));
+    transform: translateX(-50%);
+  }
+}
+
+.dashboard-form .dashboard-field > .field-hint {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 400;
 }
 
 .dashboard-form input,

@@ -641,9 +641,10 @@
                 <option value="not_a_student" data-lang-text="educationNotStudent">Not studying</option>
               </select>
             </label>
-            <label for="scholarship-months"><span data-lang-text="scholarshipMonthsLabel">PLN simulation months</span>
+            <div class="dashboard-field">
+              <label class="field-label" for="scholarship-months"><span data-lang-text="scholarshipMonthsLabel">PLN simulation months</span></label>
               <input id="scholarship-months" type="number" min="1" step="1" value="10" required />
-            </label>
+            </div>
           </div>
           <div class="dashboard-actions">
             <button type="submit" class="btn btn-primary" data-lang-text="evaluateScholarship">Evaluate scholarship</button>
@@ -677,10 +678,11 @@
                 <option value="custom" data-lang-text="otherUniversity">Other university / custom ID</option>
               </select>
             </label>
-            <label for="gb-college"><span data-lang-text="collegeIdLabel">College ID</span>
+            <div class="dashboard-field dashboard-field-college-id">
+              <label for="gb-college"><span data-lang-text="collegeIdLabel">College ID</span></label>
               <input id="gb-college" type="number" min="1" step="1" value="174066" required />
               <span class="field-hint" data-lang-text="collegeIdHint">University identifier. Choose an example or enter your own ID.</span>
-            </label>
+            </div>
             <label for="gb-major"><span data-lang-text="majorLabel">Major</span>
               <input id="gb-major" type="text" value="Economics" required />
             </label>

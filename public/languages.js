@@ -409,7 +409,7 @@ Object.assign(TRANSLATIONS.en, {
   scholarshipAgeLabel: 'Your age (optional)',
   scholarshipGpaLabel: 'Your GPA / average (optional)',
   scholarshipEducationLabel: 'Education status',
-  scholarshipMonthsLabel: 'PLN simulation months?',
+  scholarshipMonthsLabel: 'PLN simulation months',
   evaluateScholarship: 'Evaluate scholarship',
   collegeTitle: 'US College Plan',
   collegeSeparation: 'A separate US college comparison with GradBuddy. It does not use Polish pay or scholarship data.',
@@ -544,7 +544,7 @@ Object.assign(TRANSLATIONS.pl, {
   scholarshipAgeLabel: 'Twój wiek (opcjonalnie)',
   scholarshipGpaLabel: 'Twoja średnia / GPA (opcjonalnie)',
   scholarshipEducationLabel: 'Status edukacji',
-  scholarshipMonthsLabel: 'Liczba miesięcy symulacji PLN?',
+  scholarshipMonthsLabel: 'Liczba miesięcy symulacji PLN',
   evaluateScholarship: 'Sprawdź stypendium',
   collegeTitle: 'Plan studiów w USA',
   collegeSeparation: 'Osobne porównanie studiów w USA z GradBuddy. Nie korzysta z polskich danych o wynagrodzeniach ani stypendiach.',
@@ -677,6 +677,7 @@ const FIELD_HELP_TRANSLATIONS = {
     helpSmallContract: 'This asks about one contract of up to PLN 200 gross, not your monthly salary. Special tax conditions apply; this is not a general tax exemption.',
     helpNonEmployee: 'Choose Yes if you perform the work as a contractor rather than an employee. This is needed for the specific small-contract check.',
     helpNonResident: 'Flat-rate tax and tax residency are special rules. “Non-resident” does not simply mean a foreign citizen. If you are unsure, choose “Not provided”.',
+    helpScholarshipMonths: 'Number of months covered by the PLN simulation. Use a positive whole number.',
   },
   pl: {
     payoutDateUnknown: 'Nie wiem',
@@ -691,6 +692,7 @@ const FIELD_HELP_TRANSLATIONS = {
     helpSmallContract: 'To pytanie o jedną umowę do 200 zł brutto, nie o miesięczną pensję. Obowiązują szczególne warunki podatkowe; nie jest to ogólne zwolnienie z podatku.',
     helpNonEmployee: 'Wybierz „Tak”, jeśli wykonujesz pracę jako wykonawca, a nie jako pracownik. To potrzebne do konkretnego sprawdzenia małej umowy.',
     helpNonResident: 'Zryczałtowany podatek i rezydencja podatkowa to specjalne zasady. „Nierezydent” nie oznacza tylko obcokrajowca. Jeśli masz wątpliwości, wybierz „Nie podano”.',
+    helpScholarshipMonths: 'Liczba miesięcy objętych symulacją PLN. Wpisz dodatnią liczbę całkowitą.',
   },
 };
 

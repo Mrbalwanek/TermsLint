@@ -116,13 +116,19 @@ test('dashboard uses safe rendering, deterministic scholarships, and separate AP
 
 test('UI labels explain the simulation field and offer search', () => {
   const languages = read('../public/languages.js');
-  assert.ok(languages.includes("scholarshipMonthsLabel: 'Liczba miesięcy symulacji PLN?'"));
+  assert.ok(languages.includes("scholarshipMonthsLabel: 'Liczba miesięcy symulacji PLN'"));
+  assert.ok(languages.includes("scholarshipMonthsLabel: 'PLN simulation months'"));
+  assert.ok(languages.includes("helpScholarshipMonths: 'Liczba miesięcy objętych symulacją PLN. Wpisz dodatnią liczbę całkowitą.'"));
+  assert.ok(languages.includes("helpScholarshipMonths: 'Number of months covered by the PLN simulation. Use a positive whole number.'"));
   assert.ok(languages.includes("offerSearchTitle: 'Znajdź oferty pracy'"));
   assert.ok(languages.includes("likelyListing: 'Prawdopodobna oferta lub dokument'"));
   assert.ok(languages.includes("openPage: 'Otwórz stronę'"));
   assert.ok(languages.includes("pasteTextManually: 'Wklej tekst ręcznie'"));
+  const app = read('../public/app.js');
+  assert.ok(app.includes("'scholarship-months': 'helpScholarshipMonths'"));
   const html = read('../public/index.html');
   assert.ok(html.includes('data-lang-text="offerSearchTitle"'));
+  assert.ok(html.includes('<div class="dashboard-field dashboard-field-college-id">'));
 });
 
 test('static server serves the browser dashboard and scholarship engine', async () => {

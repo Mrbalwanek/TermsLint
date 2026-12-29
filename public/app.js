@@ -43,6 +43,7 @@ const FIELD_HELP_FIELDS = {
   smallContract: 'helpSmallContract',
   nonEmployee: 'helpNonEmployee',
   nonResident: 'helpNonResident',
+  'scholarship-months': 'helpScholarshipMonths',
 };
 
 let rulesData = null;
