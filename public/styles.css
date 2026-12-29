@@ -57,12 +57,15 @@ select {
   margin: 0 auto;
   padding: var(--space-4) var(--space-6);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
+  row-gap: var(--space-2);
 }
 
 .brand {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-3);
   color: var(--sheet);
@@ -89,18 +92,19 @@ select {
 }
 
 .brand-name {
-  font-size: 19px;
+  font-size: 24px;
 }
 
 .edition,
 .masthead-note {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 14px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .edition {
+  flex-shrink: 0;
   color: var(--paper-deep);
 }
 
@@ -682,10 +686,11 @@ select {
 
 .footer strong {
   color: var(--accent-dark);
-  font-family: var(--font-mono);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 @media (max-width: 940px) {

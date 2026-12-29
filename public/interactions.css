@@ -46,6 +46,15 @@
   gap: 5px;
 }
 
+#language-switch {
+  flex-shrink: 0;
+}
+
+#language-switch .interaction-filter {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
 .interaction-filter,
 .quote-button,
 .board-reset,
