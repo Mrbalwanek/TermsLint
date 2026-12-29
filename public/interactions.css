@@ -70,7 +70,7 @@
   transition: transform 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
-.interaction-filter:hover:not(:disabled),
+.interaction-filter:hover:not(:disabled):not([aria-pressed='true']),
 .quote-button:hover,
 .board-reset:hover,
 .quote-lens-close:hover {

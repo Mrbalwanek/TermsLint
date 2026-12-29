@@ -247,10 +247,19 @@ function initInteractions() {
   }
 
   function moveCard(card, laneEntry) {
+    const focusTarget = document.activeElement;
+    const shouldRestoreFocus = focusTarget === card || card.contains(focusTarget);
     card.dataset.stage = laneEntry.stage.id;
     laneEntry.laneCards.appendChild(card);
     updateLaneCounts();
     boardStatus.textContent = `${ruleLabel(card.dataset.ruleId)} → ${stageLabel(laneEntry.stage)}.`;
+    if (shouldRestoreFocus && focusTarget?.isConnected) {
+      try {
+        focusTarget.focus({ preventScroll: true });
+      } catch {
+        focusTarget.focus();
+      }
+    }
   }
 
   function cycleCard(card) {
