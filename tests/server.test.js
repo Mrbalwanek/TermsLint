@@ -120,6 +120,114 @@ test('POST /api/search-web uses the public HTML fallback without an API key', as
   assert.equal(request.options.redirect, 'error');
 });
 
+test('POST /api/search-web returns job offers in offers mode', async () => {
+  let request;
+  const html = `<!doctype html><html><body>
+    <div data-test="section-offers">
+      <div data-test="default-offer">
+        <h2 data-test="offer-title"><a data-test="link-offer-title" href="https://www.pracuj.pl/praca/student-oferta,oferta,123?s=tracking">Student offer</a></h2>
+        <div data-test="offer-salary">35 zł brutto / godz.</div>
+        <h3 data-test="text-company-name">Example company</h3>
+        <h4 data-test="text-region">Warszawa</h4>
+      </div>
+    </div>
+    <a href="https://example.com/article">An article, not an offer</a>
+  </body></html>`;
+  await withServer({
+    apiKey: '',
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'text/html; charset=utf-8' },
+        text: async () => html,
+      };
+    },
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student zlecenie', mode: 'offers' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.provider, 'pracuj-pl');
+    assert.equal(data.searchType, 'offers');
+    assert.deepEqual(data.results, [{
+      title: 'Student offer',
+      url: 'https://www.pracuj.pl/praca/student-oferta,oferta,123',
+      description: 'Example company · Warszawa · 35 zł brutto / godz.',
+    }]);
+    const invalid = await postSearchJson(baseUrl, { query: 'student', mode: 'other' });
+    assert.equal(invalid.status, 400);
+  });
+  assert.equal(request.url, 'https://www.pracuj.pl/praca/student%20zlecenie;kw');
+  assert.equal(request.options.redirect, 'error');
+});
+
+test('POST /api/search-web job mode uses the general index and sorts likely listings first', async () => {
+  let request;
+  await withServer({
+    apiKey: '',
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        text: async () => `<!doctype html><html><body>
+          <a class="result__a" href="https://example.com/poradnik">Poradnik</a>
+          <a class="result__snippet" href="#">Jak napisać CV</a>
+          <a class="result__a" href="https://www.pracuj.pl/praca/student-oferta,oferta,123">Pracuj offer</a>
+          <a class="result__snippet" href="#">Umowa zlecenie</a>
+          <a class="result__a" href="https://rocketjobs.pl/oferta/123">RocketJobs opening</a>
+          <a class="result__snippet" href="#">Student job offer</a>
+        </body></html>`,
+      };
+    },
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student', mode: 'job' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.searchType, 'job');
+    assert.deepEqual(data.results.map((result) => result.title), [
+      'Pracuj offer',
+      'RocketJobs opening',
+      'Poradnik',
+    ]);
+    assert.deepEqual(data.results.map((result) => result.category), [
+      'likely_listing',
+      'likely_listing',
+      'article_or_info',
+    ]);
+  });
+  const requestUrl = new URL(request.url);
+  assert.match(requestUrl.searchParams.get('q'), /student oferta pracy/);
+  assert.doesNotMatch(requestUrl.searchParams.get('q'), /site:/);
+});
+
+test('POST /api/search-web scholarship mode preserves PDF and aktualnosci results', async () => {
+  await withServer({
+    apiKey: '',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      text: async () => `<!doctype html><html><body>
+        <a class="result__a" href="https://example.com/regulamin.pdf">Wzór wniosku</a>
+        <a class="result__snippet" href="#">Regulamin stypendialny</a>
+        <a class="result__a" href="https://example.com/aktualnosci/stypendia">Nowe stypendia</a>
+        <a class="result__snippet" href="#">Aktualności</a>
+        <a class="result__a" href="https://example.com/poradnik">Poradnik o stypendiach</a>
+        <a class="result__snippet" href="#">Jak napisać wniosek</a>
+      </body></html>`,
+    }),
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'stypendium', mode: 'scholarship' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    const byUrl = new Map(data.results.map((result) => [result.url, result.category]));
+    assert.equal(byUrl.get('https://example.com/regulamin.pdf'), 'likely_listing');
+    assert.equal(byUrl.get('https://example.com/aktualnosci/stypendia'), 'likely_listing');
+    assert.equal(byUrl.get('https://example.com/poradnik'), 'article_or_info');
+  });
+});
+
 test('POST /api/search-web returns a safe results list from a mocked Firecrawl response', async () => {
   let request;
   const mockFetch = async (url, options) => {
@@ -344,6 +452,22 @@ test('DNS resolution rejects malformed answers and timeouts', async () => {
     5,
   );
   assert.equal(timedOut.ok, false);
+});
+
+test('POST /api/fetch-url returns a safe failure for the manual fallback UI', async () => {
+  await withServer({
+    apiKey: '',
+    lookupImpl: publicLookup,
+    fetchImpl: async () => { throw new Error('secret upstream detail'); },
+  }, async (baseUrl) => {
+    const res = await postJson(baseUrl, { url: 'https://example.com/job' });
+    assert.equal(res.status, 502);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(data.errorCode, 'URL_FETCH_FAILED');
+    assert.match(data.error, /paste the offer text manually/i);
+    assert.equal(JSON.stringify(data).includes('secret upstream detail'), false);
+  });
 });
 
 test('Firecrawl timeout returns a safe 504 response', async () => {

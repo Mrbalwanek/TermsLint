@@ -228,9 +228,26 @@ body {
 }
 
 .flag-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   margin-top: 10px;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.flag-meta .quote-button {
+  margin: 0;
+}
+
+.flag-item > .quote-button {
+  display: block;
+  margin-top: 10px;
+}
+
+#compare-section {
+  margin-top: 20px;
 }
 
 .summary-grid {

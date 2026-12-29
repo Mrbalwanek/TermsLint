@@ -90,6 +90,7 @@ function initInteractions() {
 
   const board = make('section', 'decision-board');
   const boardDetails = make('details', 'decision-board-details');
+  boardDetails.open = true;
   const boardSummary = make('summary', null, tr('boardDetailsTitle'));
   boardDetails.append(boardSummary, board);
   const boardHeader = make('div', 'board-header');

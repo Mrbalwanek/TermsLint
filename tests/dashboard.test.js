@@ -60,6 +60,7 @@ test('dashboard exposes three simple tabs and hides technical board controls', (
   const interactions = read('../public/interactions.js');
   assert.ok(interactions.includes('decision-board-details'));
   assert.ok(interactions.includes('boardDetailsTitle'));
+  assert.ok(interactions.includes('boardDetails.open = true'));
   assert.ok(interactions.includes("setSourceMethod('offer', 'text')"));
 });
 
@@ -69,11 +70,27 @@ test('dashboard uses safe rendering, deterministic scholarships, and separate AP
   assert.ok(js.includes("fetch('/api/fetch-url'"));
   assert.ok(js.includes("fetch('/api/search-web'"));
   assert.ok(js.includes("fetch('/api/gradbuddy-plan'"));
-  assert.ok(js.includes('Load & check'));
+  assert.ok(js.includes("tr('loadAndCheck')"));
   assert.ok(js.includes("sourceMode: 'live'"));
   assert.ok(js.includes('termslint:source'));
   assert.ok(js.includes("parsed.protocol === 'https:'"));
   assert.ok(js.includes('requestPublicUrl'));
+  assert.ok(js.includes("searchMode: 'job'"));
+  assert.ok(js.includes("searchMode: 'scholarship'"));
+  assert.ok(js.includes("requestWebSearch(query, 'offers')"));
+  assert.ok(js.includes("requestWebSearch(query, 'job')"));
+  assert.ok(js.includes('primaryResults'));
+  assert.ok(js.includes('fallbackResults'));
+  assert.ok(js.includes('classifySearchResults'));
+  assert.ok(js.includes('filterSearchResults'));
+  assert.ok(js.includes('hideArticleOrInfo'));
+  assert.ok(js.includes('dashboard-fetch-error'));
+  assert.ok(js.includes('makeOpenPageLink'));
+  assert.ok(js.includes("tr('openPage')"));
+  assert.ok(js.includes("tr('pasteTextManually')"));
+  assert.ok(js.includes("tr('fetchManualHint')"));
+  assert.ok(js.includes('mode: searchMode'));
+  assert.ok(js.includes("tr('noJobOffersFound')"));
   assert.ok(js.includes('renderScholarshipEvidence'));
   assert.equal(js.includes('JSON.stringify(result.parsed'), false);
   assert.ok(js.includes('textContent'));
@@ -97,6 +114,17 @@ test('dashboard uses safe rendering, deterministic scholarships, and separate AP
   }
 });
 
+test('UI labels explain the simulation field and offer search', () => {
+  const languages = read('../public/languages.js');
+  assert.ok(languages.includes("scholarshipMonthsLabel: 'Liczba miesięcy symulacji PLN?'"));
+  assert.ok(languages.includes("offerSearchTitle: 'Znajdź oferty pracy'"));
+  assert.ok(languages.includes("likelyListing: 'Prawdopodobna oferta lub dokument'"));
+  assert.ok(languages.includes("openPage: 'Otwórz stronę'"));
+  assert.ok(languages.includes("pasteTextManually: 'Wklej tekst ręcznie'"));
+  const html = read('../public/index.html');
+  assert.ok(html.includes('data-lang-text="offerSearchTitle"'));
+});
+
 test('static server serves the browser dashboard and scholarship engine', async () => {
   const server = createAppServer({ apiKey: '' });
   await new Promise((resolve, reject) => {
@@ -112,6 +140,7 @@ test('static server serves the browser dashboard and scholarship engine', async 
       '/public/dashboard.css',
       '/public/sourcePicker.js',
       '/src/scholarshipEngine.js',
+      '/src/web.js',
     ]) {
       const response = await fetch(`${baseUrl}${pathname}`);
       assert.equal(response.status, 200, pathname);

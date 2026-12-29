@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeEntities, htmlToText, parseDuckDuckGoResults } from '../src/web.js';
+import {
+  buildJobSearchQuery,
+  classifySearchResults,
+  decodeEntities,
+  filterSearchResults,
+  htmlToText,
+  parseDuckDuckGoResults,
+  parsePracujJobOffers,
+} from '../src/web.js';
 
 test('HTML fallback removes executable content and preserves readable offer text', () => {
   const text = htmlToText(`<!doctype html><html><head><style>secret</style><script>alert(1)</script></head>
@@ -22,4 +30,89 @@ test('DuckDuckGo fallback unwraps redirects and pairs titles with snippets', () 
   }]);
   assert.equal(parseDuckDuckGoResults('<html><body>captcha</body></html>'), null);
   assert.equal(decodeEntities('&#x1F600;'), '😀');
+});
+
+test('Pracuj parser returns offer cards and filters non-offer links', () => {
+  const html = `<!doctype html><html><body>
+    <div data-test="section-offers">
+      <div data-test="default-offer">
+        <h2 data-test="offer-title"><a data-test="link-offer-title" href="https://www.pracuj.pl/praca/example-oferta,oferta,123?s=tracking">Example &amp; Co</a></h2>
+        <div data-test="offer-salary">35 zł brutto / godz.</div>
+        <h3 data-test="text-company-name">Example &amp; Co</h3>
+        <h4 data-test="text-region">Warszawa</h4>
+        <ul><li data-test="offer-additional-info-0">Umowa zlecenie</li></ul>
+      </div>
+      <div data-test="default-offer">
+        <h2 data-test="offer-title"><a data-test="link-offer-title" href="https://www.pracuj.pl/praca/second-oferta,oferta,456">Second offer</a></h2>
+        <h3 data-test="text-company-name">Second company</h3>
+        <h4 data-test="text-region">Kraków</h4>
+      </div>
+      <a data-test="link-company-profile" href="https://pracodawcy.pracuj.pl/company/123">Company profile</a>
+    </div>
+  </body></html>`;
+  assert.deepEqual(parsePracujJobOffers(html), [
+    {
+      title: 'Example & Co',
+      url: 'https://www.pracuj.pl/praca/example-oferta,oferta,123',
+      description: 'Example & Co · Warszawa · 35 zł brutto / godz. · Umowa zlecenie',
+    },
+    {
+      title: 'Second offer',
+      url: 'https://www.pracuj.pl/praca/second-oferta,oferta,456',
+      description: 'Second company · Kraków',
+    },
+  ]);
+  assert.deepEqual(parsePracujJobOffers('<html><body><div data-test="section-offers"></div></body></html>'), []);
+  assert.equal(parsePracujJobOffers('<html><body>captcha</body></html>'), null);
+  assert.equal(parsePracujJobOffers('<html><body><p>Not a job board</p></body></html>'), null);
+});
+
+test('job fallback uses one general index query and deterministic listing classification', () => {
+  const query = buildJobSearchQuery('student');
+  assert.match(query, /^student oferta pracy /);
+  assert.equal(query.includes('site:'), false);
+
+  const results = classifySearchResults([
+    { title: 'Poradnik', url: 'https://example.com/poradnik', description: 'Jak napisać CV' },
+    { title: 'Pracuj offer', url: 'https://www.pracuj.pl/praca/student-oferta,oferta,123', description: 'Umowa zlecenie' },
+    { title: 'Other opening', url: 'https://example.com/opening', description: 'Student job offer' },
+    { title: 'General information', url: 'https://example.com/info', description: 'Company information' },
+  ], 'job');
+  assert.deepEqual(results.map((result) => result.title), [
+    'Pracuj offer',
+    'Other opening',
+    'Poradnik',
+    'General information',
+  ]);
+  assert.deepEqual(results.map((result) => result.category), [
+    'likely_listing',
+    'likely_listing',
+    'article_or_info',
+    'article_or_info',
+  ]);
+  assert.equal(classifySearchResults([
+    { title: 'Kierowca', url: 'https://example.com/oferta/123', description: '' },
+  ], 'job')[0].category, 'likely_listing');
+  assert.equal(classifySearchResults([
+    { title: 'Scholarship article', url: 'https://example.com/article', description: 'Scholarship' },
+  ], 'scholarship')[0].category, 'article_or_info');
+});
+
+test('scholarship classification keeps PDF and aktualnosci documents and filtering is optional', () => {
+  const results = classifySearchResults([
+    { title: 'Poradnik o stypendiach', url: 'https://example.com/poradnik', description: 'Jak napisać wniosek' },
+    { title: 'Wzór wniosku', url: 'https://example.com/regulamin.pdf', description: 'Regulamin stypendialny' },
+    { title: 'Nowe stypendia', url: 'https://example.com/aktualnosci/stypendia', description: 'Aktualności' },
+    { title: 'Official scholarship', url: 'https://example.com/scholarship', description: 'Application regulations' },
+  ], 'scholarship');
+  const byUrl = new Map(results.map((result) => [result.url, result.category]));
+  assert.equal(byUrl.get('https://example.com/regulamin.pdf'), 'likely_listing');
+  assert.equal(byUrl.get('https://example.com/aktualnosci/stypendia'), 'likely_listing');
+  assert.equal(byUrl.get('https://example.com/poradnik'), 'article_or_info');
+
+  const visible = filterSearchResults(results, { hideArticlesOrInfo: true });
+  assert.equal(visible.some((result) => result.url.endsWith('/poradnik')), false);
+  assert.ok(visible.some((result) => result.url.endsWith('.pdf')));
+  assert.ok(visible.some((result) => result.url.includes('/aktualnosci/')));
+  assert.equal(filterSearchResults(results).length, results.length);
 });

@@ -4,7 +4,13 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { htmlToText, parseDuckDuckGoResults } from './src/web.js';
+import {
+  htmlToText,
+  parseDuckDuckGoResults,
+  parsePracujJobOffers,
+  buildJobSearchQuery,
+  classifySearchResults,
+} from './src/web.js';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY_BYTES = 16 * 1024;
@@ -16,9 +22,11 @@ const MAX_GRADBUDDY_RESPONSE_CHARS = 1_000_000;
 const FIRECRAWL_SEARCH_URL = 'https://api.firecrawl.dev/v2/search';
 const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
 const PUBLIC_SEARCH_URL = 'https://html.duckduckgo.com/html/';
+const PRACUJ_SEARCH_BASE_URL = 'https://www.pracuj.pl/praca/';
 const SEARCH_QUERY_MAX_CHARS = 500;
 const SEARCH_RESULT_LIMIT = 5;
 const MAX_SEARCH_RESPONSE_CHARS = 250_000;
+const MAX_JOB_SEARCH_RESPONSE_CHARS = 1_000_000;
 const MAX_DIRECT_FETCH_REDIRECTS = 3;
 
 const BLOCKED_LOGIN_HOSTS = ['facebook.com', 'fb.com', 'instagram.com', 'linkedin.com'];
@@ -340,7 +348,7 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function normalizeSearchResultItems(webResults) {
+function normalizeSearchResultItems(webResults, limit = SEARCH_RESULT_LIMIT) {
   const seenUrls = new Set();
   const results = [];
   for (const item of webResults) {
@@ -357,15 +365,20 @@ function normalizeSearchResultItems(webResults) {
       url: check.url,
       description: typeof item.description === 'string' ? item.description : '',
     });
-    if (results.length >= SEARCH_RESULT_LIMIT) break;
+    if (results.length >= limit) break;
   }
   return results;
 }
 
-function normalizeSearchResults(payload) {
+function normalizeSearchResults(payload, limit = SEARCH_RESULT_LIMIT) {
   const webResults = payload?.data?.web;
   if (!Array.isArray(webResults)) return null;
-  return normalizeSearchResultItems(webResults);
+  return normalizeSearchResultItems(webResults, limit);
+}
+
+function presentSearchResults(results, mode) {
+  if (mode === 'web') return results;
+  return classifySearchResults(results, mode);
 }
 
 async function readLimitedText(response, maxChars, errorCode) {
@@ -375,6 +388,28 @@ async function readLimitedText(response, maxChars, errorCode) {
   const text = await response.text();
   if (text.length > maxChars) throw new Error(errorCode);
   return text;
+}
+
+async function searchPracujOffers(query, fetchImpl, timeoutMs) {
+  const searchUrl = `${PRACUJ_SEARCH_BASE_URL}${encodeURIComponent(query)};kw`;
+  const response = await fetchImpl(searchUrl, {
+    headers: {
+      Accept: 'text/html,application/xhtml+xml',
+      'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
+      'User-Agent': 'Mozilla/5.0 (compatible; TermsLint/1.0)',
+    },
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
+  });
+  if (!response.ok) throw new Error(`PRACUJ_HTTP_${response.status}`);
+  const contentType = responseHeader(response, 'content-type').toLowerCase();
+  if (contentType && !contentType.includes('html') && !contentType.includes('xhtml')) {
+    throw new Error('INVALID_UPSTREAM_RESPONSE');
+  }
+  const html = await readLimitedText(response, MAX_JOB_SEARCH_RESPONSE_CHARS, 'SEARCH_RESPONSE_TOO_LARGE');
+  const items = parsePracujJobOffers(html);
+  if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
+  return normalizeSearchResultItems(items);
 }
 
 function responseHeader(response, name) {
@@ -620,12 +655,36 @@ export function createAppServer({
           sendJson(res, 400, { ok: false, error: check.error });
           return;
         }
+        const searchMode = body?.mode ?? 'web';
+        if (!['web', 'offers', 'job', 'scholarship'].includes(searchMode)) {
+          sendJson(res, 400, { ok: false, error: 'Search mode must be web, offers, job, or scholarship.' });
+          return;
+        }
+        if (searchMode === 'offers') {
+          try {
+            const results = await searchPracujOffers(check.query, fetchImpl, fetchTimeoutMs);
+            sendJson(res, 200, {
+              ok: true,
+              results,
+              provider: 'pracuj-pl',
+              searchType: 'offers',
+            });
+          } catch (error) {
+            const failure = apiErrorPayload(
+              error,
+              'Job offer search is temporarily unavailable. Try a public link or paste the offer text.',
+            );
+            sendJson(res, failure.statusCode, failure.payload);
+          }
+          return;
+        }
+        const providerQuery = searchMode === 'job' ? buildJobSearchQuery(check.query) : check.query;
         if (!apiKey) {
           // Firecrawl is optional. DuckDuckGo's public HTML results provide a
           // real search fallback without an API key or Firecrawl credits.
           try {
             const searchUrl = new URL(PUBLIC_SEARCH_URL);
-            searchUrl.searchParams.set('q', check.query);
+            searchUrl.searchParams.set('q', providerQuery);
             const response = await fetchImpl(searchUrl.toString(), {
               headers: {
                 Accept: 'text/html,application/xhtml+xml',
@@ -653,10 +712,12 @@ export function createAppServer({
               });
               return;
             }
+            const normalized = normalizeSearchResultItems(items, searchMode === 'web' ? SEARCH_RESULT_LIMIT : 20);
             sendJson(res, 200, {
               ok: true,
-              results: normalizeSearchResultItems(items),
+              results: presentSearchResults(normalized, searchMode),
               provider: 'duckduckgo-html',
+              ...(searchMode === 'web' ? {} : { searchType: searchMode }),
             });
           } catch (error) {
             const failure = apiErrorPayload(
@@ -677,8 +738,8 @@ export function createAppServer({
               Accept: 'application/json',
             },
             body: JSON.stringify({
-              query: check.query,
-              limit: SEARCH_RESULT_LIMIT,
+              query: providerQuery,
+              limit: searchMode === 'web' ? SEARCH_RESULT_LIMIT : 20,
               sources: [{ type: 'web' }],
             }),
             signal: AbortSignal.timeout(fetchTimeoutMs),
@@ -694,15 +755,20 @@ export function createAppServer({
             return;
           }
 
-          const results = normalizeSearchResults(payload);
-          if (!results) {
+          const normalized = normalizeSearchResults(payload, searchMode === 'web' ? SEARCH_RESULT_LIMIT : 20);
+          if (!normalized) {
             sendJson(res, 502, {
               ok: false,
               error: 'Firecrawl search returned an invalid response.',
             });
             return;
           }
-          sendJson(res, 200, { ok: true, results });
+          const results = presentSearchResults(normalized, searchMode);
+          sendJson(res, 200, {
+            ok: true,
+            results,
+            ...(searchMode === 'web' ? {} : { searchType: searchMode }),
+          });
         } catch (error) {
           const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
           const tooLarge = error.message === 'FIRECRAWL_RESPONSE_TOO_LARGE';

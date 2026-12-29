@@ -1,4 +1,5 @@
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
+import { classifySearchResults, filterSearchResults } from '../src/web.js';
 import { initSourcePickers, setSourceMethod } from './sourcePicker.js';
 import {
   dashboardTextKey,
@@ -93,6 +94,22 @@ function makeHttpsLink(rawUrl, label, raw = false) {
   return link;
 }
 
+function makeOpenPageLink(rawUrl, label) {
+  if (typeof rawUrl !== 'string' || rawUrl.trim() === '') return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+      || parsed.username || parsed.password) return null;
+    const link = makeRaw('a', 'btn btn-secondary dashboard-open-page', label);
+    link.href = parsed.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  } catch {
+    return null;
+  }
+}
+
 async function readJson(response) {
   try {
     return await response.json();
@@ -126,13 +143,13 @@ async function requestPublicUrl(url) {
   return data;
 }
 
-async function requestWebSearch(query) {
+async function requestWebSearch(query, searchMode = 'web') {
   let response;
   try {
     response = await fetch('/api/search-web', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, mode: searchMode }),
     });
   } catch {
     throw new Error(tr('apiUnavailable'));
@@ -168,80 +185,161 @@ async function requestWebSearch(query) {
         : url,
       url,
       description: typeof result.description === 'string' ? result.description : '',
+      ...(result.category ? { category: result.category } : {}),
     });
   }
   return results;
 }
 
-function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMessage }) {
+async function requestJobOffers(query) {
+  const present = (results) => classifySearchResults(results, 'job').slice(0, 10);
+  let primaryError = null;
+  try {
+    const primaryResults = await requestWebSearch(query, 'offers');
+    if (primaryResults.length > 0) return present(primaryResults);
+  } catch (error) {
+    primaryError = error;
+  }
+
+  const fallbackResults = await requestWebSearch(query, 'job');
+  if (fallbackResults.length > 0) return present(fallbackResults);
+  if (primaryError) throw primaryError;
+  return [];
+}
+
+function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMessage, searchMode = 'web', sourceModule, textFieldId }) {
   const form = byId(formId);
   const queryInput = byId(queryId);
   const status = byId(statusId);
   const resultsContainer = byId(resultsId);
   if (!form || !queryInput || !status || !resultsContainer) return;
   const submit = form.querySelector('button[type="submit"]');
+  const isOfferSearch = searchMode === 'job' || searchMode === 'offers';
+  const emptyMessage = isOfferSearch ? tr('noJobOffersFound') : tr('noSafeResults');
+  const searchingMessage = isOfferSearch ? tr('searchingJobOffers') : tr('searchingWeb');
+
+  let currentResults = [];
+  let hideArticlesOrInfo = false;
+
+  function updateResultStatus() {
+    const visibleResults = filterSearchResults(currentResults, { hideArticlesOrInfo });
+    if (visibleResults.length) {
+      setStatus(status, tr('resultCount', { count: visibleResults.length }), 'success');
+    } else {
+      setStatus(status, currentResults.length ? tr('noVisibleResults') : emptyMessage, '');
+    }
+  }
 
   function renderResults(results) {
+    currentResults = results;
     clear(resultsContainer);
     if (results.length === 0) {
-      resultsContainer.appendChild(make('p', null, 'No safe results found.'));
+      resultsContainer.appendChild(make('p', null, emptyMessage));
       resultsContainer.hidden = false;
+      updateResultStatus();
       return;
     }
 
+    const renderedItems = [];
     const list = make('ul', 'dashboard-search-list');
     for (const result of results) {
       const item = make('li', 'dashboard-search-result');
       const titleLink = makeHttpsLink(result.url, result.title, true);
       item.appendChild(titleLink || makeRaw('strong', null, result.title));
+      if (result.category) {
+        const categoryLabel = result.category === 'likely_listing' ? tr('likelyListing') : tr('articleOrInfo');
+        item.appendChild(make('span', `result-category result-category--${result.category}`, categoryLabel));
+      }
       if (result.description) item.appendChild(makeRaw('p', null, result.description));
 
-      const loadButton = make('button', 'btn btn-secondary', 'Load & check');
+      const loadButton = make('button', 'btn btn-secondary', tr('loadAndCheck'));
       loadButton.type = 'button';
       loadButton.addEventListener('click', async () => {
         loadButton.disabled = true;
-        setStatus(status, 'Loading the selected result…');
+        setStatus(status, tr('loadingSelectedResult'));
         try {
           const data = await requestPublicUrl(result.url);
           await onLoad(result, data);
           setStatus(status, loadedMessage, 'success');
         } catch (error) {
-          setStatus(status, error.message || 'Could not load the selected result.', 'error');
+          item.querySelector('.dashboard-fetch-error')?.remove();
+          const errorBox = make('div', 'dashboard-fetch-error');
+          errorBox.appendChild(makeRaw('p', null, error.message || tr('couldNotLoadSelectedResult')));
+          errorBox.appendChild(make('p', null, tr('fetchManualHint')));
+          const openLink = makeOpenPageLink(result.url, tr('openPage'));
+          const pasteButton = make('button', 'btn btn-secondary', tr('pasteTextManually'));
+          pasteButton.type = 'button';
+          pasteButton.addEventListener('click', () => {
+            setSourceMethod(sourceModule, 'text');
+            activateModule(sourceModule);
+            const field = byId(textFieldId);
+            if (field) field.focus();
+          });
+          if (openLink) errorBox.appendChild(openLink);
+          errorBox.appendChild(pasteButton);
+          item.appendChild(errorBox);
+          setStatus(status, error.message || tr('couldNotLoadSelectedResult'), 'error');
         } finally {
           loadButton.disabled = false;
         }
       });
       item.appendChild(loadButton);
       list.appendChild(item);
+      renderedItems.push({ item, result });
+    }
+
+    const filterEmpty = make('p', 'dashboard-filter-empty', tr('noVisibleResults'));
+    filterEmpty.hidden = true;
+    if (results.some((result) => result.category === 'article_or_info')) {
+      const filterLabel = make('label', 'dashboard-search-filter');
+      const filterInput = document.createElement('input');
+      filterInput.type = 'checkbox';
+      filterInput.checked = hideArticlesOrInfo;
+      filterInput.addEventListener('change', () => {
+        hideArticlesOrInfo = filterInput.checked;
+        const visible = filterSearchResults(currentResults, { hideArticlesOrInfo });
+        const visibleUrls = new Set(visible.map((result) => result.url));
+        for (const { item, result } of renderedItems) item.hidden = !visibleUrls.has(result.url);
+        filterEmpty.hidden = visible.length > 0;
+        updateResultStatus();
+      });
+      filterLabel.appendChild(filterInput);
+      filterLabel.appendChild(make('span', null, tr('hideArticleOrInfo')));
+      resultsContainer.appendChild(filterLabel);
     }
     resultsContainer.appendChild(list);
+    resultsContainer.appendChild(filterEmpty);
     resultsContainer.hidden = false;
+
+    if (hideArticlesOrInfo) {
+      const visible = filterSearchResults(currentResults, { hideArticlesOrInfo });
+      const visibleUrls = new Set(visible.map((result) => result.url));
+      for (const { item, result } of renderedItems) item.hidden = !visibleUrls.has(result.url);
+      filterEmpty.hidden = visible.length > 0;
+    }
+    updateResultStatus();
   }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const query = queryInput.value.trim();
     if (!query) {
-      setStatus(status, 'Enter a search query.', 'error');
+      setStatus(status, tr('enterSearchQuery'), 'error');
       return;
     }
 
     submit.disabled = true;
     resultsContainer.hidden = true;
     clear(resultsContainer);
-    setStatus(status, 'Searching the web…');
+    setStatus(status, searchingMessage);
     try {
-      const results = await requestWebSearch(query);
+      const results = searchMode === 'job'
+        ? await requestJobOffers(query)
+        : await requestWebSearch(query, searchMode);
+      hideArticlesOrInfo = false;
       renderResults(results);
-      setStatus(
-        status,
-        results.length
-          ? tr('resultCount', { count: results.length })
-          : 'No safe results found.',
-        results.length ? 'success' : '',
-      );
     } catch (error) {
-      setStatus(status, error.message || 'Could not search the web.', 'error');
+      setStatus(status, error.message || tr('couldNotSearchWeb'), 'error');
     } finally {
       submit.disabled = false;
     }
@@ -740,6 +838,9 @@ setupWebSearch({
   queryId: 'offer-search-query',
   statusId: 'offer-search-status',
   resultsId: 'offer-search-results',
+  searchMode: 'job',
+  sourceModule: 'offer',
+  textFieldId: 'rawText',
   onLoad: (result, data) => loadOfferText(data.rawText, {
     sourceMode: 'live',
     sourceUrl: data.sourceUrl || result.url,
@@ -753,6 +854,9 @@ setupWebSearch({
   queryId: 'scholarship-search-query',
   statusId: 'scholarship-search-status',
   resultsId: 'scholarship-search-results',
+  searchMode: 'scholarship',
+  sourceModule: 'scholarships',
+  textFieldId: 'scholarship-text',
   onLoad: (result, data) => loadScholarshipText(data.rawText, {
     sourceMode: 'live',
     sourceUrl: data.sourceUrl || result.url,

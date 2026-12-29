@@ -109,3 +109,110 @@ export function parseDuckDuckGoResults(html) {
   }
   return results;
 }
+
+function testElementText(html, testId) {
+  const match = html.match(new RegExp(
+    `<([a-z][\\w-]*)\\b[^>]*\\bdata-test=["']${testId}["'][^>]*>([\\s\\S]*?)<\\/\\1\\s*>`,
+    'i',
+  ));
+  return match ? htmlToText(match[2]).trim() : '';
+}
+
+// Pracuj.pl exposes public offer cards with stable data-test attributes. Parse
+// only those cards; never treat a general search result or company profile as
+// a job offer. The parser returns data only and never executes page markup.
+export function parsePracujJobOffers(html) {
+  if (typeof html !== 'string' || !/<html\b/i.test(html)) return null;
+  const hasOfferSection = /data-test=["'](?:section-offers|default-offer|positioned-offer)["']/i.test(html);
+  if (!hasOfferSection) {
+    if (/captcha|challenge|anomaly|verify your browser/i.test(html)) return null;
+    return /no results|brak wynik|nie znaleziono/i.test(html) ? [] : null;
+  }
+
+  const titlePattern = /<a\b([^>]*\bdata-test=["']link-offer-title["'][^>]*)>([\s\S]*?)<\/a\s*>/gi;
+  const matches = [...html.matchAll(titlePattern)];
+  const results = [];
+  const seenUrls = new Set();
+
+  for (let index = 0; index < matches.length && results.length < 20; index += 1) {
+    const match = matches[index];
+    const title = htmlToText(match[2]).trim();
+    const rawUrl = htmlAttribute(match[1], 'href');
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      continue;
+    }
+    if (
+      parsed.protocol !== 'https:'
+      || !['www.pracuj.pl', 'pracuj.pl'].includes(parsed.hostname)
+      || !parsed.pathname.startsWith('/praca/')
+      || !parsed.pathname.includes(',oferta,')
+    ) continue;
+
+    // Search/session parameters are not needed to open an offer and can contain
+    // tracking data. Keep a stable, clean public offer URL instead.
+    parsed.search = '';
+    parsed.hash = '';
+    const url = parsed.href;
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+
+    const tileEnd = matches[index + 1]?.index ?? Math.min(html.length, match.index + 50_000);
+    const tile = html.slice(match.index, tileEnd);
+    const company = testElementText(tile, 'text-company-name');
+    const region = testElementText(tile, 'text-region');
+    const salary = testElementText(tile, 'offer-salary');
+    const details = [];
+    for (const detail of tile.matchAll(/<li\b[^>]*\bdata-test=["']offer-additional-info-\d+["'][^>]*>([\s\S]*?)<\/li\s*>/gi)) {
+      const text = htmlToText(detail[1]).trim();
+      if (text) details.push(text);
+    }
+    const description = [company, region, salary, ...details.slice(0, 4)]
+      .filter(Boolean)
+      .join(' · ');
+    results.push({ title: title || url, url, description });
+  }
+  return results;
+}
+
+const ARTICLE_SIGNAL = /poradnik|blog|article|artykul|artykuł|guide|przewodnik|informacje|news|kalkulator|jak napisac|jak napisać|cv|wzór|wiki|youtube|facebook|instagram/i;
+const JOB_LISTING_URL = /pracuj\.pl\/praca|rocketjobs\.pl|olx\.pl\/d\/oferta\/praca|pl\.jooble\.org|gowork\.pl|nofluffjobs\.com\/.*\/job|justjoin\.it\/job-offer/i;
+const JOB_LISTING_PATH = /\/(?:oferta|oferty|praca|jobs?|vacanc(?:y|ies))(?:\/|$)/i;
+const JOB_LISTING_TEXT = /oferta pracy|ofert pracy|job offer|vacancy|umowa zlecenie|umowa o pracę|wynagrodzenie|aplikuj|brutto/i;
+const SCHOLARSHIP_TEXT = /stypend|scholarship|regulations|regulamin|wniosek|application|\.pdf(?:\?|$)|\/aktualnosci\//i;
+const SCHOLARSHIP_DOCUMENT_URL = /\.pdf(?:$|[?#])|\/aktualnosci\//i;
+
+export function buildJobSearchQuery(query) {
+  return `${String(query).trim()} oferta pracy -poradnik -blog -artykuł -article -kalkulator`;
+}
+
+// This is deliberately a deterministic heuristic, not a claim that a page is
+// an offer. It only orders results and labels them for the user to verify.
+export function classifySearchResults(items, mode = 'job') {
+  const scholarship = mode === 'scholarship';
+  const results = Array.isArray(items) ? items : [];
+  return results
+    .map((item, index) => {
+      const url = typeof item.url === 'string' ? item.url : '';
+      const text = `${item.title || ''} ${item.description || ''} ${url}`;
+      const article = ARTICLE_SIGNAL.test(text);
+      const scholarshipDocument = scholarship && SCHOLARSHIP_DOCUMENT_URL.test(url);
+      const likelyListing = scholarship
+        ? scholarshipDocument || (SCHOLARSHIP_TEXT.test(text) && !article)
+        : JOB_LISTING_URL.test(url) || JOB_LISTING_PATH.test(url) || (JOB_LISTING_TEXT.test(text) && !article);
+      return { item, index, category: likelyListing ? 'likely_listing' : 'article_or_info' };
+    })
+    .sort((a, b) => {
+      if (a.category !== b.category) return a.category === 'likely_listing' ? -1 : 1;
+      return a.index - b.index;
+    })
+    .map(({ item, category }) => ({ ...item, category }));
+}
+
+export function filterSearchResults(items, { hideArticlesOrInfo = false } = {}) {
+  const results = Array.isArray(items) ? items : [];
+  if (!hideArticlesOrInfo) return [...results];
+  return results.filter((item) => item?.category !== 'article_or_info');
+}
