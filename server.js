@@ -4,6 +4,7 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { createRateLimiter, getClientKey } from './src/rateLimit.js';
 import {
   htmlToText,
   parseDuckDuckGoResults,
@@ -14,20 +15,26 @@ import {
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY_BYTES = 16 * 1024;
-const MAX_MARKDOWN_CHARS = 1_000_000;
+const MAX_MARKDOWN_BYTES = 1_000_000;
 const FETCH_TIMEOUT_MS = 15_000;
 const DNS_TIMEOUT_MS = 5_000;
 const GRADBUDDY_PLAN_URL = 'https://plan.gradbuddy.io/v1/plan';
-const MAX_GRADBUDDY_RESPONSE_CHARS = 1_000_000;
+const MAX_GRADBUDDY_RESPONSE_BYTES = 1_000_000;
 const FIRECRAWL_SEARCH_URL = 'https://api.firecrawl.dev/v2/search';
 const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
 const PUBLIC_SEARCH_URL = 'https://html.duckduckgo.com/html/';
 const PRACUJ_SEARCH_BASE_URL = 'https://www.pracuj.pl/praca/';
 const SEARCH_QUERY_MAX_CHARS = 500;
 const SEARCH_RESULT_LIMIT = 5;
-const MAX_SEARCH_RESPONSE_CHARS = 250_000;
-const MAX_JOB_SEARCH_RESPONSE_CHARS = 1_000_000;
+const MAX_SEARCH_RESPONSE_BYTES = 250_000;
+const MAX_JOB_SEARCH_RESPONSE_BYTES = 1_000_000;
+const MAX_FIRECRAWL_PAYLOAD_BYTES = MAX_MARKDOWN_BYTES * 2;
 const MAX_DIRECT_FETCH_REDIRECTS = 3;
+const RATE_LIMITED_API_PATHS = new Set([
+  '/api/gradbuddy-plan',
+  '/api/search-web',
+  '/api/fetch-url',
+]);
 
 const BLOCKED_LOGIN_HOSTS = ['facebook.com', 'fb.com', 'instagram.com', 'linkedin.com'];
 
@@ -216,12 +223,13 @@ export function loadLocalEnv(envPath = path.join(ROOT_DIR, '.env')) {
   }
 }
 
-function sendJson(res, statusCode, payload) {
+function sendJson(res, statusCode, payload, headers = {}) {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    ...headers,
   });
   res.end(body);
 }
@@ -334,14 +342,131 @@ async function serveStatic(reqPath, res) {
   }
 }
 
-async function readFirecrawlPayload(response) {
+function assertResponseContentLength(response, maxBytes, errorCode) {
+  const header = responseHeader(response, 'content-length');
+  const contentLength = Number(header);
+  if (header && Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new Error(errorCode);
+  }
+}
+
+function hasReadableBody(body) {
+  return Boolean(body && (
+    typeof body.getReader === 'function'
+    || typeof body[Symbol.asyncIterator] === 'function'
+  ));
+}
+
+function chunkToBuffer(chunk) {
+  if (typeof chunk === 'string') return Buffer.from(chunk, 'utf8');
+  if (Buffer.isBuffer(chunk)) return chunk;
+  if (chunk instanceof ArrayBuffer) return Buffer.from(chunk);
+  if (ArrayBuffer.isView(chunk)) {
+    return Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+  }
+  throw new TypeError('Unsupported response chunk');
+}
+
+async function cancelResponseBody(body, reader) {
+  try {
+    if (reader) await reader.cancel();
+    else if (typeof body?.cancel === 'function') await body.cancel();
+    else body?.destroy?.();
+  } catch {
+    // The response may already be errored or its stream may be locked.
+  }
+}
+
+async function readWebStream(body, maxBytes, errorCode) {
+  const reader = body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = chunkToBuffer(value);
+      if (totalBytes + chunk.length > maxBytes) {
+        await cancelResponseBody(body, reader);
+        throw new Error(errorCode);
+      }
+      chunks.push(chunk);
+      totalBytes += chunk.length;
+    }
+  } catch (error) {
+    if (error?.message !== errorCode) await cancelResponseBody(body, reader);
+    throw error;
+  } finally {
+    reader.releaseLock?.();
+  }
+  return Buffer.concat(chunks, totalBytes).toString('utf8');
+}
+
+async function readAsyncIterable(body, maxBytes, errorCode) {
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    for await (const value of body) {
+      const chunk = chunkToBuffer(value);
+      if (totalBytes + chunk.length > maxBytes) {
+        await cancelResponseBody(body);
+        throw new Error(errorCode);
+      }
+      chunks.push(chunk);
+      totalBytes += chunk.length;
+    }
+  } catch (error) {
+    if (error?.message !== errorCode) await cancelResponseBody(body);
+    throw error;
+  }
+  return Buffer.concat(chunks, totalBytes).toString('utf8');
+}
+
+async function readResponseText(response, maxBytes, errorCode) {
+  assertResponseContentLength(response, maxBytes, errorCode);
+  const body = response.body;
+  if (hasReadableBody(body)) {
+    if (typeof body.getReader === 'function') {
+      return readWebStream(body, maxBytes, errorCode);
+    }
+    return readAsyncIterable(body, maxBytes, errorCode);
+  }
+
+  // Small test mocks sometimes expose only text(). Real Fetch responses use
+  // the streaming paths above, so the limit is enforced while downloading.
   if (typeof response.text === 'function') {
     const text = await response.text();
-    if (text.length > MAX_MARKDOWN_CHARS * 2) throw new Error('FIRECRAWL_RESPONSE_TOO_LARGE');
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error(errorCode);
+    return text;
+  }
+  throw new Error(errorCode);
+}
+
+async function readJsonResponse(response, maxBytes, errorCode) {
+  assertResponseContentLength(response, maxBytes, errorCode);
+  if (hasReadableBody(response.body) || typeof response.text === 'function') {
+    const text = await readResponseText(response, maxBytes, errorCode);
     return JSON.parse(text || '{}');
   }
-  // Keep the small mock-friendly fallback used by Node tests.
-  return response.json();
+
+  // Keep compatibility with small mocks that expose only json().
+  if (typeof response.json === 'function') {
+    const payload = await response.json();
+    const serialized = JSON.stringify(payload);
+    if (typeof serialized === 'string' && Buffer.byteLength(serialized, 'utf8') > maxBytes) {
+      throw new Error(errorCode);
+    }
+    return payload;
+  }
+  throw new Error(errorCode);
+}
+
+async function readFirecrawlPayload(response) {
+  return readJsonResponse(
+    response,
+    MAX_FIRECRAWL_PAYLOAD_BYTES,
+    'FIRECRAWL_RESPONSE_TOO_LARGE',
+  );
 }
 
 function isPlainObject(value) {
@@ -381,13 +506,8 @@ function presentSearchResults(results, mode) {
   return classifySearchResults(results, mode);
 }
 
-async function readLimitedText(response, maxChars, errorCode) {
-  if (typeof response.text !== 'function') {
-    throw new Error(errorCode);
-  }
-  const text = await response.text();
-  if (text.length > maxChars) throw new Error(errorCode);
-  return text;
+async function readLimitedText(response, maxBytes, errorCode) {
+  return readResponseText(response, maxBytes, errorCode);
 }
 
 async function searchPracujOffers(query, fetchImpl, timeoutMs) {
@@ -406,7 +526,7 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
   if (contentType && !contentType.includes('html') && !contentType.includes('xhtml')) {
     throw new Error('INVALID_UPSTREAM_RESPONSE');
   }
-  const html = await readLimitedText(response, MAX_JOB_SEARCH_RESPONSE_CHARS, 'SEARCH_RESPONSE_TOO_LARGE');
+  const html = await readLimitedText(response, MAX_JOB_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
   const items = parsePracujJobOffers(html);
   if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
   return normalizeSearchResultItems(items);
@@ -472,7 +592,7 @@ async function fetchDirectPage(rawUrl, fetchImpl, lookupImpl, timeoutMs) {
     }
 
     const contentType = responseHeader(response, 'content-type').toLowerCase();
-    const text = await readLimitedText(response, MAX_MARKDOWN_CHARS, 'PAGE_RESPONSE_TOO_LARGE');
+    const text = await readLimitedText(response, MAX_MARKDOWN_BYTES, 'PAGE_RESPONSE_TOO_LARGE');
     const rawText = contentType.includes('html') || contentType.includes('xhtml')
       ? htmlToText(text)
       : text;
@@ -553,26 +673,11 @@ function validateGradbuddyBody(body) {
 }
 
 async function readGradbuddyPayload(response) {
-  const contentLengthHeader = response.headers?.get?.('content-length');
-  const contentLength = contentLengthHeader == null ? NaN : Number(contentLengthHeader);
-  if (Number.isFinite(contentLength) && contentLength > MAX_GRADBUDDY_RESPONSE_CHARS) {
-    throw new Error('GRADBUDDY_RESPONSE_TOO_LARGE');
-  }
-
-  if (typeof response.text === 'function') {
-    const text = await response.text();
-    if (text.length > MAX_GRADBUDDY_RESPONSE_CHARS) {
-      throw new Error('GRADBUDDY_RESPONSE_TOO_LARGE');
-    }
-    return JSON.parse(text || '{}');
-  }
-
-  const payload = await response.json();
-  const serialized = JSON.stringify(payload);
-  if (typeof serialized === 'string' && serialized.length > MAX_GRADBUDDY_RESPONSE_CHARS) {
-    throw new Error('GRADBUDDY_RESPONSE_TOO_LARGE');
-  }
-  return payload;
+  return readJsonResponse(
+    response,
+    MAX_GRADBUDDY_RESPONSE_BYTES,
+    'GRADBUDDY_RESPONSE_TOO_LARGE',
+  );
 }
 
 function validateGradbuddyResponse(payload) {
@@ -608,7 +713,9 @@ export function createAppServer({
   lookupTimeoutMs = DNS_TIMEOUT_MS,
   gradbuddyFetchImpl = globalThis.fetch,
   gradbuddyTimeoutMs = FETCH_TIMEOUT_MS,
+  rateLimit,
 } = {}) {
+  const rateLimiter = rateLimit === false ? null : createRateLimiter(rateLimit);
   return http.createServer(async (req, res) => {
     try {
       const reqUrl = new URL(req.url || '/', 'http://localhost');
@@ -616,6 +723,23 @@ export function createAppServer({
       if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
         sendJson(res, 200, { ok: true, firecrawlConfigured: Boolean(apiKey) });
         return;
+      }
+
+      if (
+        req.method === 'POST'
+        && RATE_LIMITED_API_PATHS.has(reqUrl.pathname)
+        && rateLimiter
+      ) {
+        const result = rateLimiter.consume(getClientKey(req));
+        if (!result.allowed) {
+          req.resume();
+          sendJson(res, 429, {
+            ok: false,
+            errorCode: 'RATE_LIMIT_EXCEEDED',
+            error: 'Too many requests. Please try again later.',
+          }, { 'Retry-After': String(result.retryAfter) });
+          return;
+        }
       }
 
       if (req.method === 'POST' && reqUrl.pathname === '/api/gradbuddy-plan') {
@@ -745,7 +869,7 @@ export function createAppServer({
               });
               return;
             }
-            const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_CHARS, 'SEARCH_RESPONSE_TOO_LARGE');
+            const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
             const items = parseDuckDuckGoResults(html);
             if (!items) {
               sendJson(res, 502, {
@@ -919,7 +1043,7 @@ export function createAppServer({
             });
             return;
           }
-          if (rawText.length > MAX_MARKDOWN_CHARS) {
+          if (Buffer.byteLength(rawText, 'utf8') > MAX_MARKDOWN_BYTES) {
             sendJson(res, 422, {
               ok: false,
               error: 'Page returned too much text. Paste the relevant offer text manually.',

@@ -507,3 +507,91 @@ test('Firecrawl upstream errors do not expose response details', async () => {
     assert.equal(JSON.stringify(data).includes('secret upstream detail'), false);
   });
 });
+
+function infiniteByteStream(chunkSize, onCancel) {
+  return new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(chunkSize).fill(120));
+    },
+    cancel: onCancel,
+  });
+}
+
+test('direct upstream responses stop downloading at the byte limit', async () => {
+  let cancelled = false;
+  let textCalled = false;
+  const body = infiniteByteStream(600_000, () => { cancelled = true; });
+
+  await withServer({
+    apiKey: '',
+    lookupImpl: publicLookup,
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      body,
+      text: async () => {
+        textCalled = true;
+        return '';
+      },
+    }),
+  }, async (baseUrl) => {
+    const res = await postJson(baseUrl, { url: 'https://example.com/job' });
+    assert.equal(res.status, 422);
+    assert.equal((await res.json()).errorCode, 'RESPONSE_TOO_LARGE');
+  });
+
+  assert.equal(cancelled, true);
+  assert.equal(textCalled, false);
+});
+
+test('Firecrawl responses use the streaming byte limit', async () => {
+  let cancelled = false;
+  const body = infiniteByteStream(1_100_000, () => { cancelled = true; });
+
+  await withServer({
+    apiKey: 'test-key-never-real',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      body,
+      text: async () => {
+        throw new Error('text() must not buffer a streamed response');
+      },
+    }),
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student' });
+    assert.equal(res.status, 422);
+    assert.equal((await res.json()).error, 'Firecrawl search response was too large.');
+  });
+
+  assert.equal(cancelled, true);
+});
+
+test('API rate limiting returns 429 with Retry-After and resets', async () => {
+  let now = 0;
+  await withServer({
+    apiKey: '',
+    rateLimit: { maxRequests: 2, windowMs: 60_000, now: () => now },
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      text: async () => '<html><body>No results</body></html>',
+    }),
+  }, async (baseUrl) => {
+    for (let index = 0; index < 2; index += 1) {
+      const res = await postSearchJson(baseUrl, { query: 'student' });
+      assert.equal(res.status, 200);
+    }
+
+    const limited = await postSearchJson(baseUrl, { query: 'student' });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get('retry-after'), '60');
+    assert.equal((await limited.json()).errorCode, 'RATE_LIMIT_EXCEEDED');
+
+    now = 60_000;
+    const afterReset = await postSearchJson(baseUrl, { query: 'student' });
+    assert.equal(afterReset.status, 200);
+  });
+});
