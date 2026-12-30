@@ -160,6 +160,11 @@ test('decision-board keyboard moves preserve focus', async ({ page }) => {
 
 test('generated report, quote lens, and filters pass axe', async ({ page }) => {
   await openOfferReport(page);
+  const parsedFields = page.locator('.parsed-fields');
+  await expect(parsedFields).toBeVisible();
+  await expect(parsedFields.locator('table')).toBeVisible();
+  await expect(parsedFields).toContainText('null');
+  await expect(parsedFields.locator('summary')).toHaveCount(0);
   await page.addScriptTag({ content: axeSource });
   expect(await scanForViolations(page), 'generated report violations').toEqual([]);
 
@@ -172,6 +177,7 @@ test('generated report, quote lens, and filters pass axe', async ({ page }) => {
   expect(await scanForViolations(page), 'filtered report violations').toEqual([]);
 
   await page.locator('button[data-lang="pl"]').click();
+  await expect(page.locator('.parsed-fields .section-label')).toHaveText('Rozpoznane i efektywne pola');
   expect(await scanForViolations(page), 'Polish report violations').toEqual([]);
 });
 

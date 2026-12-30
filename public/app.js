@@ -835,9 +835,9 @@ function renderResult(result, preserveBoard = false) {
   }
   resultsEl.appendChild(grid);
 
-  const details = el('details', 'disclosure');
-  details.appendChild(el('summary', null, tr('parsedFieldsTitle')));
-  const body = el('div', 'disclosure-body');
+  const fieldsSection = el('section', 'parsed-fields');
+  fieldsSection.appendChild(el('h3', 'section-label', tr('parsedFieldsTitle')));
+  fieldsSection.appendChild(el('p', 'field-hint', tr('parsedFieldsHint')));
   const table = el('table', 'kv-table');
   const offer = result.effectiveOffer;
   const workDateContext = result.workDateContext;
@@ -867,9 +867,8 @@ function renderResult(result, preserveBoard = false) {
     row.appendChild(el('td', null, String(value)));
     table.appendChild(row);
   }
-  body.appendChild(table);
-  details.appendChild(body);
-  resultsEl.appendChild(details);
+  fieldsSection.appendChild(table);
+  resultsEl.appendChild(fieldsSection);
 
   const notes = el('ul', 'notes-list');
   for (const note of result.deductionSummary.notes) {

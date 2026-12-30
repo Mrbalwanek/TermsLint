@@ -390,6 +390,18 @@ input[type='radio']:focus-visible {
   padding-top: var(--space-2);
 }
 
+.parsed-fields {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.parsed-fields .section-label {
+  color: var(--ink-soft);
+}
+
 .override-note {
   margin: 0 0 var(--space-4);
   padding: var(--space-3);
