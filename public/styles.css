@@ -56,7 +56,9 @@ input:not([type='checkbox']):not([type='radio']):focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent-dark);
-  box-shadow: 0 0 0 3px var(--accent);
+  outline: 3px solid var(--accent);
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 input[type='checkbox']:focus-visible,
