@@ -196,3 +196,104 @@ test('Polish header and help popup stay inside narrow viewports', async ({ page 
     await expect(helpPopup).toBeHidden();
   }
 });
+
+test('synthetic examples show unknown and needs_review outcomes instead of only a clean report', async ({ page }) => {
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('label[for="offer-source-text"]').click();
+
+  await page.locator('[data-sample="vague"]').click();
+  await page.locator('#ageYears').fill('20');
+  await page.locator('#offer-form button[type="submit"]').click();
+  await expect(page.locator('.status-banner--needs_review')).toBeVisible();
+  await expect(page.locator('#results')).toContainText('Missing contract type');
+  await expect(page.locator('.summary-status')).toHaveText(['Unknown', 'Unknown']);
+
+  await page.locator('[data-sample="minor"]').click();
+  await page.locator('#ageYears').fill('17');
+  await page.locator('#offer-form button[type="submit"]').click();
+  await expect(page.locator('.status-banner--needs_review')).toBeVisible();
+  await expect(page.locator('#results')).toContainText('Night work for a minor');
+
+  await page.locator('[data-sample="range"]').click();
+  await page.locator('#ageYears').fill('20');
+  await page.locator('#offer-form button[type="submit"]').click();
+  await expect(page.locator('.status-banner--needs_review')).toBeVisible();
+  await expect(page.locator('#results')).toContainText('Pay range crosses hourly minimum');
+});
+
+test('manual text recovery works when search providers return challenges', async ({ page }) => {
+  let searchCalls = 0;
+  let fetchCalls = 0;
+  const challenge = {
+    ok: false,
+    errorCode: 'SEARCH_PROVIDER_CHALLENGE',
+    error: 'The search provider is showing a verification challenge. Try again later or paste the text manually.',
+  };
+
+  // Simulate Pracuj.pl, DuckDuckGo, and Firecrawl failures at the browser API
+  // boundary. The subsequent local parse must not make another provider call.
+  await page.route('**/api/search-web', async (route) => {
+    searchCalls += 1;
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify(challenge),
+    });
+  });
+  await page.route('**/api/fetch-url', async (route) => {
+    fetchCalls += 1;
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify(challenge),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#offer-search-query').fill('student');
+  await page.locator('#offer-search-form button[type="submit"]').click();
+
+  const recovery = page.locator('#offer-search-results .dashboard-fetch-error');
+  await expect(recovery).toBeVisible();
+  await expect(recovery).toContainText('Paste text manually');
+  await recovery.locator('button').click();
+  await expect(page.locator('#offer-source-text')).toBeChecked();
+  await expect(page.locator('#rawText')).toBeVisible();
+
+  await page.locator('#rawText').fill('Umowa zlecenie, 35 zł brutto/h');
+  await page.locator('#workStartPeriod').selectOption('exact');
+  await page.locator('#workDate').fill('2027-01-05');
+  await page.locator('#ageYears').fill('20');
+  const callsBeforeLocalCheck = searchCalls;
+  await page.locator('#offer-form button[type="submit"]').click();
+
+  await expect(page.locator('.status-banner--needs_review')).toBeVisible();
+  await expect(page.locator('#results .error-box')).toHaveCount(0);
+  expect(searchCalls).toBe(callsBeforeLocalCheck);
+  expect(fetchCalls).toBe(0);
+});
+
+test('link fetch challenge also keeps manual text recovery available', async ({ page }) => {
+  await page.route('**/api/fetch-url', async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: false,
+        errorCode: 'SEARCH_PROVIDER_CHALLENGE',
+        error: 'The search provider is showing a verification challenge. Try again later or paste the text manually.',
+      }),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('label[for="offer-source-link"]').click();
+  await page.locator('#public-url').fill('https://example.com/offer');
+  await page.locator('#public-url-form button[type="submit"]').click();
+
+  const recovery = page.locator('#public-url-recovery .dashboard-fetch-error');
+  await expect(recovery).toBeVisible();
+  await recovery.locator('button').click();
+  await expect(page.locator('#offer-source-text')).toBeChecked();
+  await expect(page.locator('#rawText')).toBeVisible();
+});

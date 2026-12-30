@@ -8,6 +8,16 @@ TermsLint was created for the **Cosmo Hacks 2026** hackathon (Middle/High School
 
 > **A quick but important note:** TermsLint is decision support, not legal, tax, or financial advice. `no_flags_found` does **not** mean that an offer is safe or legally verified — it only means that none of the configured checks found a flag or missing/unknown result. Always confirm the final terms with the employer and official sources.
 
+## For judges
+
+- **Problem:** Students and other first-time workers in Poland often receive incomplete or ambiguous job offers. They need a quick way to identify missing contract/pay details, ambiguous rates, and items that require professional or employer review without treating an automated result as legal advice.
+- **Users:** Pupils and university students, people looking for their first part-time job, and classmates or mentors helping them compare offers. The interface supports English and Polish; source quotations remain in their original language.
+- **Architecture:** The browser UI is in `public/`. `src/parser.js` and `src/engine.js` provide deterministic parsing and rule evaluation using `rules/pl.json`. The optional Node.js server in `server.js` provides public-link/search fetching; it does not make legal verdicts with an LLM. Optional saving stays in browser `localStorage`.
+- **Team:** Mrbalwanek / TermsLint (the public repository owner). The public materials do not state individual member names or roles, so the actual team roster should be added before submission rather than invented here.
+- **Earlier work:** The project began with the MVP problem statement in `SPEC.md` and a deterministic Polish rule engine, then added the responsive EN/PL interface, scholarship checker, public-link/search backend, and automated tests. See `SPEC.md` and the repository history for the project trail.
+- **Tests:** `npm test` covers parsing, date-aware rules, ZUS/PIT uncertainty, scholarships, server safety, and provider parsing. `npm run test:ui` covers the browser flow, including synthetic `unknown`/`needs_review` examples and manual-text recovery when search or link APIs return a provider challenge. Tests use mocks and do not require Firecrawl credits.
+- **Limitations:** This is a configured decision-support checklist, not a complete legal, tax, or financial audit. Missing context produces `unknown` or `needs_review` instead of a guessed answer. Provider challenges do not block the manual **Text** flow. See [Legal review and uncertainty](./LEGAL_REVIEW.md) for the checked sources and the remaining verification scope.
+
 ## What you can do
 
 ### Job Offers

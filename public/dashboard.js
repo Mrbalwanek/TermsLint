@@ -222,6 +222,24 @@ async function requestJobOffers(query) {
   return [];
 }
 
+function showManualTextRecovery(container, { sourceModule, textFieldId, message }) {
+  if (!container) return;
+  clear(container);
+  const errorBox = make('div', 'dashboard-fetch-error');
+  errorBox.appendChild(makeRaw('p', null, message));
+  errorBox.appendChild(make('p', null, tr('fetchManualHint')));
+  const pasteButton = make('button', 'btn btn-secondary', tr('pasteTextManually'));
+  pasteButton.type = 'button';
+  pasteButton.addEventListener('click', () => {
+    setSourceMethod(sourceModule, 'text');
+    activateModule(sourceModule);
+    byId(textFieldId)?.focus();
+  });
+  errorBox.appendChild(pasteButton);
+  container.appendChild(errorBox);
+  container.hidden = false;
+}
+
 function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMessage, searchMode = 'web', sourceModule, textFieldId }) {
   const form = byId(formId);
   const queryInput = byId(queryId);
@@ -354,7 +372,10 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       hideArticlesOrInfo = false;
       renderResults(results);
     } catch (error) {
-      setStatus(status, error.message || tr('couldNotSearchWeb'), 'error');
+      const message = error.message || tr('couldNotSearchWeb');
+      setStatus(status, message, 'error');
+      // A provider challenge must not make the local text workflow unavailable.
+      showManualTextRecovery(resultsContainer, { sourceModule, textFieldId, message });
     } finally {
       submit.disabled = false;
     }
@@ -410,6 +431,7 @@ let currentGradbuddyData = null;
 
 const publicUrlForm = byId('public-url-form');
 const publicUrlStatus = byId('public-url-status');
+const publicUrlRecovery = byId('public-url-recovery');
 const publicUrlResult = byId('public-url-result');
 const publicUrlText = byId('public-url-text');
 const publicUrlSource = byId('public-url-source');
@@ -473,6 +495,10 @@ publicUrlForm.addEventListener('submit', async (event) => {
   const submit = publicUrlForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   publicUrlResult.hidden = true;
+  if (publicUrlRecovery) {
+    publicUrlRecovery.hidden = true;
+    clear(publicUrlRecovery);
+  }
   setStatus(publicUrlStatus, 'Fetching the public page through the server…');
 
   try {
@@ -504,7 +530,13 @@ publicUrlForm.addEventListener('submit', async (event) => {
     useOfferText.disabled = true;
     useUrlText.disabled = true;
     publicUrlResult.hidden = true;
-    setStatus(publicUrlStatus, error.message || 'Could not fetch the public URL.', 'error');
+    const message = error.message || 'Could not fetch the public URL.';
+    setStatus(publicUrlStatus, message, 'error');
+    showManualTextRecovery(publicUrlRecovery, {
+      sourceModule: 'offer',
+      textFieldId: 'rawText',
+      message,
+    });
   } finally {
     submit.disabled = false;
   }

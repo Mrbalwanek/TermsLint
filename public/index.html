@@ -263,6 +263,7 @@
                 </div>
               </form>
               <p id="public-url-status" class="dashboard-status" aria-live="polite"></p>
+              <div id="public-url-recovery" hidden></div>
               <div id="public-url-result" class="dashboard-result" hidden>
                 <a id="public-url-source" class="dashboard-link" target="_blank" rel="noopener noreferrer" data-lang-text="openOfficialSource" hidden>Open official source</a>
                 <label for="public-url-text" data-lang-text="fetchedTextLabel">Fetched text</label>
@@ -285,6 +286,16 @@
             >
               <h3 id="offer-text-title" data-lang-text="sourceTextTitle">Paste text manually</h3>
               <p data-lang-text="offerTextHint">Paste the offer content directly below.</p>
+              <div class="demo-examples">
+                <p class="field-hint" data-lang-text="samplesLabel">Synthetic test examples:</p>
+                <div class="dashboard-actions">
+                  <button type="button" class="btn btn-secondary" data-sample="rate2026" data-lang-text="sampleRate2026">2026 rate</button>
+                  <button type="button" class="btn btn-secondary" data-sample="range" data-lang-text="sampleRange">Rate range / review</button>
+                  <button type="button" class="btn btn-secondary" data-sample="minor" data-lang-text="sampleMinor">Minor / review</button>
+                  <button type="button" class="btn btn-secondary" data-sample="vague" data-lang-text="sampleVague">Incomplete / unknown</button>
+                </div>
+                <p class="field-hint" data-lang-text="samplesHint">These examples include incomplete and ambiguous cases. Unknown values are not guessed; the report is decision support, not legal verification.</p>
+              </div>
               <div class="field">
                 <label class="field-label" for="rawText" data-lang-text="rawTextLabel">Job offer text (Polish or English)</label>
                 <textarea
