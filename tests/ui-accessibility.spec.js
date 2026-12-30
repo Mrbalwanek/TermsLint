@@ -670,3 +670,48 @@ test('search results use three-card pages and the filter hides cards visually', 
   await page.addScriptTag({ content: axeSource });
   expect(await scanForViolations(page)).toEqual([]);
 });
+
+test('search cards trim descriptions and explain search list pages', async ({ page }) => {
+  const results = [
+    {
+      title: 'Praca w Warszawie – Aktualne oferty pracy',
+      url: 'https://pl.jooble.org/jobs/warszawa',
+      description: 'Zbiorcza lista ofert',
+    },
+    {
+      title: 'Student offer',
+      url: 'https://www.pracuj.pl/praca/student-oferta,oferta,123',
+      description: 'x'.repeat(400),
+    },
+  ];
+  await page.route('**/api/search-web', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results }),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#tab-offer').click();
+  await page.locator('#offer-search-query').fill('student');
+  await page.locator('#offer-search-form button[type="submit"]').click();
+
+  const cards = page.locator('#offer-search-results .dashboard-search-result');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Student offer');
+  await expect(cards.nth(1).locator('.result-category')).toHaveText('Aggregator / search list');
+  await expect(cards.nth(1).locator('.dashboard-search-list-hint')).toHaveText(
+    'Open the page, choose one specific offer, and paste its link or text.',
+  );
+
+  const descriptionText = await cards.nth(0).locator('.dashboard-search-result-description').textContent();
+  expect(descriptionText).toBe(`${'x'.repeat(217)}...`);
+  expect(descriptionText.length).toBe(220);
+
+  await page.locator('button[data-lang="pl"]').click();
+  await expect(cards.nth(1).locator('.result-category')).toHaveText('Strona zbiorcza z wieloma ofertami');
+  await expect(cards.nth(1).locator('.dashboard-search-list-hint')).toHaveText(
+    'Otwórz stronę, wybierz 1 konkretne ogłoszenie i wklej jego link lub tekst.',
+  );
+});

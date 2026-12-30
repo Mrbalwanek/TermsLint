@@ -115,6 +115,49 @@ test('job fallback uses one general index query and deterministic listing classi
   ], 'scholarship')[0].category, 'article_or_info');
 });
 
+test('job classification labels search lists below individual offers', () => {
+  const results = classifySearchResults([
+    { title: 'Poradnik', url: 'https://example.com/poradnik', description: 'Jak napisać CV' },
+    {
+      title: 'Praca w Warszawie – Aktualne oferty pracy',
+      url: 'https://pl.jooble.org/jobs/warszawa',
+      description: '25 różnych ogłoszeń',
+    },
+    {
+      title: 'Student offer',
+      url: 'https://www.pracuj.pl/praca/student-oferta,oferta,123',
+      description: 'Umowa zlecenie',
+    },
+    { title: 'Jobs in Warsaw', url: 'https://example.com/jobs?q=student', description: '' },
+    { title: 'Warsaw category', url: 'https://example.com/praca/warszawa', description: '' },
+  ], 'job');
+
+  assert.deepEqual(results.map((result) => result.title), [
+    'Student offer',
+    'Praca w Warszawie – Aktualne oferty pracy',
+    'Jobs in Warsaw',
+    'Warsaw category',
+    'Poradnik',
+  ]);
+  assert.deepEqual(results.map((result) => result.category), [
+    'likely_listing',
+    'search_list',
+    'search_list',
+    'search_list',
+    'article_or_info',
+  ]);
+  assert.equal(classifySearchResults([{
+    title: 'Kierowca',
+    url: 'https://example.com/oferta/123',
+    description: '',
+  }], 'job')[0].category, 'likely_listing');
+  assert.equal(classifySearchResults([{
+    title: 'Praca',
+    url: 'https://jooble.pl/praca',
+    description: '',
+  }], 'job')[0].category, 'search_list');
+});
+
 test('job classification keeps tax explainers out of likely listings', () => {
   const [result] = classifySearchResults([{
     title: 'Umowa zlecenie dla studenta 2026: ZUS, PIT i kwota na rękę',

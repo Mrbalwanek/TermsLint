@@ -54,6 +54,15 @@ function makeRaw(tag, className, text) {
   return node;
 }
 
+const SEARCH_RESULT_DESCRIPTION_MAX_LENGTH = 220;
+
+function formatSearchResultDescription(value) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  if (text.length <= SEARCH_RESULT_DESCRIPTION_MAX_LENGTH) return text;
+  const end = SEARCH_RESULT_DESCRIPTION_MAX_LENGTH - 3;
+  return `${text.slice(0, end).trimEnd()}...`;
+}
+
 function clear(node) {
   node.replaceChildren();
 }
@@ -380,10 +389,29 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       const titleLink = makeHttpsLink(result.url, result.title, true);
       item.appendChild(titleLink || makeRaw('strong', null, result.title));
       if (result.category) {
-        const categoryLabel = result.category === 'likely_listing' ? tr('likelyListing') : tr('articleOrInfo');
-        item.appendChild(make('span', `result-category result-category--${result.category}`, categoryLabel));
+        const categoryKey = result.category === 'likely_listing'
+          ? 'likelyListing'
+          : result.category === 'search_list' ? 'searchList' : 'articleOrInfo';
+        const categoryBadge = make(
+          'span',
+          `result-category result-category--${result.category}`,
+          tr(categoryKey),
+        );
+        categoryBadge.dataset.langText = categoryKey;
+        item.appendChild(categoryBadge);
       }
-      if (result.description) item.appendChild(makeRaw('p', null, result.description));
+      if (result.description) {
+        item.appendChild(makeRaw(
+          'p',
+          'dashboard-search-result-description',
+          formatSearchResultDescription(result.description),
+        ));
+      }
+      if (result.category === 'search_list') {
+        const hint = make('p', 'dashboard-search-list-hint', tr('searchListHint'));
+        hint.dataset.langText = 'searchListHint';
+        item.appendChild(hint);
+      }
 
       const loadButton = make('button', 'btn btn-secondary', tr('loadAndCheck'));
       loadButton.type = 'button';

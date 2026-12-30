@@ -234,6 +234,45 @@ const JOB_LISTING_PATH = /\/(?:oferta|oferty|praca|jobs?|vacanc(?:y|ies))(?:\/|$
 const JOB_LISTING_TEXT = /oferta pracy|ofert pracy|job offer|vacancy|umowa zlecenie|umowa o pracę|wynagrodzenie|aplikuj|brutto/i;
 const SCHOLARSHIP_TEXT = /stypend|scholarship|regulations|regulamin|wniosek|application|\.pdf(?:\?|$)|\/aktualnosci\//i;
 const SCHOLARSHIP_DOCUMENT_URL = /\.pdf(?:$|[?#])|\/aktualnosci\//i;
+const SEARCH_LIST_TITLE = /aktualne oferty(?:\s+pracy)?|oferty pracy|lista ofert|lista wyników|wyniki wyszukiwania|current job openings?|latest job openings?|job search results?|search results?\s+for|job openings?\s+(?:in|for)|jobs?\s+in\s+[a-z]/i;
+const SEARCH_LIST_CATEGORY_PATH = /\/(?:kategoria|kategoria-pracy|category|oferty-pracy)(?:\/|$)/i;
+const CONCRETE_OFFER_ID = /\d{3,}|cid\d*|id[a-z0-9]*\d|oferta,|vacancy-|job-/i;
+const SEARCH_RESULT_CATEGORY_ORDER = {
+  likely_listing: 0,
+  search_list: 1,
+  article_or_info: 2,
+};
+
+function isJoobleUrl(url) {
+  try {
+    return /(^|\.)jooble\.(?:org|pl|com)$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isSearchListUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return /\/(?:jobs?|praca)(?:\/)?\?/i.test(url);
+  }
+  const path = parsed.pathname.toLowerCase();
+  const segments = path.split('/').filter(Boolean);
+  const root = segments[0] || '';
+  if (['job', 'jobs', 'praca', 'oferty'].includes(root)) {
+    if (segments.length === 1) return root !== 'job' || Boolean(parsed.search);
+    return !CONCRETE_OFFER_ID.test(segments[segments.length - 1]);
+  }
+  return SEARCH_LIST_CATEGORY_PATH.test(path) && !CONCRETE_OFFER_ID.test(path);
+}
+
+function isSearchListResult(item) {
+  const title = typeof item.title === 'string' ? item.title : '';
+  const url = typeof item.url === 'string' ? item.url : '';
+  return isJoobleUrl(url) || SEARCH_LIST_TITLE.test(title) || isSearchListUrl(url);
+}
 
 export function buildJobSearchQuery(query) {
   // Keep the fallback query short. Long negative-keyword queries can trigger
@@ -296,10 +335,16 @@ export function classifySearchResults(items, mode = 'job') {
       const likelyListing = scholarship
         ? scholarshipDocument || (SCHOLARSHIP_TEXT.test(text) && !article)
         : JOB_LISTING_URL.test(url) || JOB_LISTING_PATH.test(url) || (JOB_LISTING_TEXT.test(text) && !article);
-      return { item, index, category: likelyListing ? 'likely_listing' : 'article_or_info' };
+      const searchList = !scholarship && isSearchListResult(item);
+      const category = searchList
+        ? 'search_list'
+        : likelyListing ? 'likely_listing' : 'article_or_info';
+      return { item, index, category };
     })
     .sort((a, b) => {
-      if (a.category !== b.category) return a.category === 'likely_listing' ? -1 : 1;
+      if (a.category !== b.category) {
+        return SEARCH_RESULT_CATEGORY_ORDER[a.category] - SEARCH_RESULT_CATEGORY_ORDER[b.category];
+      }
       return a.index - b.index;
     })
     .map(({ item, category }) => ({ ...item, category }));
