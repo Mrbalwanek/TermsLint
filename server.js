@@ -727,7 +727,7 @@ function validateGradbuddyResponse(payload) {
   return { ok: true };
 }
 
-export function createAppServer({
+export function createAppHandler({
   apiKey = process.env.FIRECRAWL_API_KEY || '',
   fetchImpl = globalThis.fetch,
   lookupImpl = dns.lookup,
@@ -738,7 +738,7 @@ export function createAppServer({
   rateLimit,
 } = {}) {
   const rateLimiter = rateLimit === false ? null : createRateLimiter(rateLimit);
-  return http.createServer(async (req, res) => {
+  return async (req, res) => {
     try {
       const reqUrl = new URL(req.url || '/', 'http://localhost');
 
@@ -1109,7 +1109,11 @@ export function createAppServer({
       if (!res.headersSent) sendJson(res, 400, { ok: false, error: 'Invalid request.' });
       else res.end();
     }
-  });
+  };
+}
+
+export function createAppServer(options = {}) {
+  return http.createServer(createAppHandler(options));
 }
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

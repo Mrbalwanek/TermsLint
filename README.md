@@ -91,6 +91,18 @@ $env:PORT="3010"; npm.cmd start
 
 Keep the server terminal open while you use the app.
 
+## Deploy to Vercel
+
+The repository includes a Vercel configuration, a catch-all Node.js handler in `api/[...path].js`, and the `npm run build:vercel` build script. The build copies `public`, `src`, and `rules` into `dist` while preserving the browser's existing URLs. The local `npm start` workflow remains supported.
+
+After these changes are committed and pushed:
+
+1. Import the GitHub repository in Vercel and choose the Node.js runtime. The included `vercel.json` sets the install, build, and output settings; confirm them if the dashboard shows overrides.
+2. Add `FIRECRAWL_API_KEY` under **Project → Settings → Environment Variables** if you want Firecrawl. It is optional; without a key, the existing public fallbacks remain available.
+3. Deploy and check `/api/health`, the root URL, and the Search, Link, and Text flows. The root URL redirects to `/public/index.html`, which keeps relative CSS and JavaScript imports working.
+
+For a local Vercel-compatible check with Node.js 22, run `npx vercel dev`. The API rate limiter is in memory and is best-effort across serverless instances; strict global rate limiting would require a shared store.
+
 ## Using the app
 
 ### Job Offers
@@ -144,7 +156,7 @@ For example:
 ```bash
 curl -X POST http://localhost:3000/api/search-web \
   -H 'Content-Type: application/json' \
-  -d '{"query":"student","mode":"job"}'
+  -d '{\"query\":\"student\",\"mode\":\"job\"}'
 ```
 
 ### URL fetching
@@ -188,7 +200,7 @@ npm test
 
 Tests use `node --test`, injected fetch/DNS mocks, and local HTTP servers. You do not need a real Firecrawl key or credits.
 
-Current version: **120/120 tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, GradBuddy, server/SSRF protections, search classification/filtering, and UI token checks.
+Current version: **122/122 tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, GradBuddy, server/SSRF protections, search classification/filtering, and UI token checks.
 
 Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, a real Pracuj.pl offers probe returned HTTP 200; provider result counts can vary.
 
