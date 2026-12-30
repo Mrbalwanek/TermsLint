@@ -3,12 +3,5 @@
   "framework": null,
   "installCommand": "npm ci",
   "buildCommand": "npm run build:vercel",
-  "outputDirectory": "dist",
-  "redirects": [
-    {
-      "source": "/",
-      "destination": "/public/index.html",
-      "statusCode": 302
-    }
-  ]
+  "outputDirectory": "dist"
 }

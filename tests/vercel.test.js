@@ -54,10 +54,12 @@ test('Vercel catch-all handler preserves API routes and rejects malformed JSON',
   });
 });
 
-test('Vercel build preserves browser modules, rules, and static configuration', async () => {
+test('Vercel build serves the root UI and preserves browser modules and rules', async () => {
   await execFileAsync(process.execPath, ['scripts/build-vercel.js'], { cwd: ROOT_DIR });
 
   for (const relativePath of [
+    'index.html',
+    'app.js',
     'public/index.html',
     'public/app.js',
     'public/dashboard.js',
@@ -70,9 +72,8 @@ test('Vercel build preserves browser modules, rules, and static configuration', 
   }
 
   const config = JSON.parse(await readFile(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));
+  assert.equal(config.framework, null);
   assert.equal(config.outputDirectory, 'dist');
   assert.equal(config.buildCommand, 'npm run build:vercel');
-  assert.deepEqual(config.redirects, [
-    { source: '/', destination: '/public/index.html', statusCode: 302 },
-  ]);
+  assert.equal(config.redirects, undefined);
 });

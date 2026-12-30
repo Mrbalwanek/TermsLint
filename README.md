@@ -93,13 +93,13 @@ Keep the server terminal open while you use the app.
 
 ## Deploy to Vercel
 
-The repository includes a Vercel configuration, a catch-all Node.js handler in `api/[...path].js`, and the `npm run build:vercel` build script. The build copies `public`, `src`, and `rules` into `dist` while preserving the browser's existing URLs. The local `npm start` workflow remains supported.
+The repository includes a Vercel configuration, a catch-all Node.js handler in `api/[...path].js`, and the `npm run build:vercel` build script. The build publishes the UI at the output root and also keeps `/public/...` compatibility paths, while copying `src` and `rules` for browser imports. The local `npm start` workflow remains supported.
 
 After these changes are committed and pushed:
 
 1. Import the GitHub repository in Vercel and choose the Node.js runtime. The included `vercel.json` sets the install, build, and output settings; confirm them if the dashboard shows overrides.
 2. Add `FIRECRAWL_API_KEY` under **Project → Settings → Environment Variables** if you want Firecrawl. It is optional; without a key, the existing public fallbacks remain available.
-3. Deploy and check `/api/health`, the root URL, and the Search, Link, and Text flows. The root URL redirects to `/public/index.html`, which keeps relative CSS and JavaScript imports working.
+3. Deploy and check `/api/health`, the root URL, and the Search, Link, and Text flows. In the Vercel build, `/` serves the UI directly without a redirect; `/public/index.html` remains available for compatibility. The local Node.js server still redirects its root to `/public/index.html`.
 
 For a local Vercel-compatible check with Node.js 22, run `npx vercel dev`. The API rate limiter is in memory and is best-effort across serverless instances; strict global rate limiting would require a shared store.
 
