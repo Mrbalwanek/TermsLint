@@ -4,6 +4,7 @@ import {
   buildJobSearchQuery,
   classifySearchResults,
   decodeEntities,
+  filterRelevantSearchResults,
   filterSearchResults,
   htmlToText,
   parseDuckDuckGoResults,
@@ -69,8 +70,9 @@ test('Pracuj parser returns offer cards and filters non-offer links', () => {
 
 test('job fallback uses one general index query and deterministic listing classification', () => {
   const query = buildJobSearchQuery('student');
-  assert.match(query, /^student oferta pracy /);
+  assert.equal(query, 'student oferta pracy');
   assert.equal(query.includes('site:'), false);
+  assert.equal(query.includes('-poradnik'), false);
 
   const results = classifySearchResults([
     { title: 'Poradnik', url: 'https://example.com/poradnik', description: 'Jak napisać CV' },
@@ -96,6 +98,38 @@ test('job fallback uses one general index query and deterministic listing classi
   assert.equal(classifySearchResults([
     { title: 'Scholarship article', url: 'https://example.com/article', description: 'Scholarship' },
   ], 'scholarship')[0].category, 'article_or_info');
+});
+
+test('job classification keeps tax explainers out of likely listings', () => {
+  const [result] = classifySearchResults([{
+    title: 'Umowa zlecenie dla studenta 2026: ZUS, PIT i kwota na rękę',
+    url: 'https://studentwpracy.pl/umowa-zlecenie-student.html',
+    description: 'Sprawdź wyliczenie wynagrodzenia.',
+  }], 'job');
+  assert.equal(result.category, 'article_or_info');
+});
+
+test('Pracuj relevance filtering rejects unrelated cards without reducing single-term recall', () => {
+  const byTitle = {
+    title: 'Student offer',
+    url: 'https://www.pracuj.pl/praca/student-oferta,oferta,123',
+    description: 'Example company',
+  };
+  const byText = {
+    title: 'Opening',
+    url: 'https://www.pracuj.pl/praca/opening-oferta,oferta,456',
+    description: 'Umowa zlecenie dla studenta',
+  };
+  const unrelated = {
+    title: 'Telefoniczny doradca',
+    url: 'https://www.pracuj.pl/praca/telefoniczny-doradca,oferta,789',
+    description: 'Umowa o pracę, Umowa zlecenie',
+  };
+  assert.deepEqual(
+    filterRelevantSearchResults([unrelated, byTitle, byText], 'umowa zlecenie student'),
+    [byTitle, byText],
+  );
+  assert.deepEqual(filterRelevantSearchResults([unrelated], 'student'), [unrelated]);
 });
 
 test('scholarship classification keeps PDF and aktualnosci documents and filtering is optional', () => {

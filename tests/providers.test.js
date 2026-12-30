@@ -125,6 +125,37 @@ test('Pracuj fixture skips invalid and credential-bearing offer URLs', async () 
   }]);
 });
 
+test('Pracuj API filters loosely related cards before returning offers', async () => {
+  const html = `<!doctype html><html><body>
+    <div data-test="section-offers">
+      <div data-test="default-offer">
+        <a data-test="link-offer-title" href="https://www.pracuj.pl/praca/telefoniczny-doradca,oferta,1">Telefoniczny doradca</a>
+        <div data-test="offer-additional-info-1">Umowa o pracę, Umowa zlecenie</div>
+      </div>
+      <div data-test="default-offer">
+        <a data-test="link-offer-title" href="https://www.pracuj.pl/praca/student-zlecenie,oferta,2">Student zlecenie</a>
+        <div data-test="offer-salary">35 zł brutto / godz.</div>
+      </div>
+    </div>
+  </body></html>`;
+  await withServer({
+    apiKey: '',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      text: async () => html,
+    }),
+  }, async (baseUrl) => {
+    const res = await postSearch(baseUrl, {
+      query: 'umowa zlecenie student',
+      mode: 'offers',
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.deepEqual(data.results.map((result) => result.title), ['Student zlecenie']);
+  });
+});
+
 test('DuckDuckGo and Pracuj API timeouts return safe 504 responses', async () => {
   await withServer({
     apiKey: '',

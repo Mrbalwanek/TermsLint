@@ -124,8 +124,8 @@ The server exposes JSON endpoints under `/api` and serves static files from `pub
 | Mode | What happens |
 | --- | --- |
 | `web` | The existing general-web search, without job/scholarship classification. |
-| `offers` | Parses public Pracuj.pl offer cards and returns clean offer URLs. |
-| `job` | Searches a general job index and labels results as `likely_listing` or `article_or_info`. |
+| `offers` | Parses public Pracuj.pl offer cards, filters loosely related multi-term results, and returns clean offer URLs. |
+| `job` | Searches a general job index with a short `oferta pracy` query and labels results as `likely_listing` or `article_or_info`. |
 | `scholarship` | Searches a general scholarship index with the same labels; PDF and `/aktualnosci/` results are preserved. |
 
 Results look like `{ title, url, description, category? }`. `job` and `scholarship` can return up to 20 normalized results; `offers` and `web` use the smaller default limit of 5. In the browser, Job Offers uses `offers` first and `job` only as a fallback.
@@ -179,7 +179,7 @@ npm test
 
 Tests use `node --test`, injected fetch/DNS mocks, and local HTTP servers. You do not need a real Firecrawl key or credits.
 
-Current version: **116/116 tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, GradBuddy, server/SSRF protections, search classification/filtering, and UI token checks.
+Current version: **119/119 tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, GradBuddy, server/SSRF protections, search classification/filtering, and UI token checks.
 
 Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, a real Pracuj.pl offers probe returned HTTP 200 with five canonical offer URLs.
 

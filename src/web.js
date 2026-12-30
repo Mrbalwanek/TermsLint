@@ -192,6 +192,7 @@ export function parsePracujJobOffers(html) {
 }
 
 const ARTICLE_SIGNAL = /poradnik|blog|article|artykul|artykuł|guide|przewodnik|informacje|news|kalkulator|jak napisac|jak napisać|cv|wzór|wiki|youtube|facebook|instagram/i;
+const INFORMATION_SIGNAL = /\bzus\b|\bpit\b|netto|na r[eę]k[eę]|jak wygl[aą]da|ile na r[eę]k[eę]/i;
 const JOB_LISTING_URL = /pracuj\.pl\/praca|rocketjobs\.pl|olx\.pl\/d\/oferta\/praca|pl\.jooble\.org|gowork\.pl|nofluffjobs\.com\/.*\/job|justjoin\.it\/job-offer/i;
 const JOB_LISTING_PATH = /\/(?:oferta|oferty|praca|jobs?|vacanc(?:y|ies))(?:\/|$)/i;
 const JOB_LISTING_TEXT = /oferta pracy|ofert pracy|job offer|vacancy|umowa zlecenie|umowa o pracę|wynagrodzenie|aplikuj|brutto/i;
@@ -199,7 +200,49 @@ const SCHOLARSHIP_TEXT = /stypend|scholarship|regulations|regulamin|wniosek|appl
 const SCHOLARSHIP_DOCUMENT_URL = /\.pdf(?:$|[?#])|\/aktualnosci\//i;
 
 export function buildJobSearchQuery(query) {
-  return `${String(query).trim()} oferta pracy -poradnik -blog -artykuł -article -kalkulator`;
+  // Keep the fallback query short. Long negative-keyword queries can trigger
+  // provider challenges and are unnecessary for the listing classification.
+  return `${String(query).trim()} oferta pracy`.trim();
+}
+
+const SEARCH_STOP_WORDS = new Set([
+  'a', 'an', 'and', 'as', 'at', 'by', 'dla', 'do', 'i', 'in', 'is', 'it',
+  'na', 'of', 'on', 'or', 'o', 'praca', 'pracy', 'oferta', 'oferty',
+  'offer', 'offers', 'job', 'jobs', 'the', 'to', 'w', 'z', 'ze',
+]);
+
+function normalizeSearchText(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l');
+}
+
+function searchQueryTerms(query) {
+  return [...new Set(
+    (normalizeSearchText(query).match(/[a-z0-9]+/g) || [])
+      .filter((term) => term.length > 1 && !SEARCH_STOP_WORDS.has(term)),
+  )];
+}
+
+// Pracuj can return a loosely related card for a multi-term query. Keep a card
+// when its title matches a query term, or when every term occurs in the card.
+// Single-term queries keep the provider's broader recall.
+export function isSearchResultRelevant(query, item) {
+  const terms = searchQueryTerms(query);
+  if (terms.length < 2) return true;
+  const title = normalizeSearchText(item?.title);
+  const text = normalizeSearchText(
+    `${item?.title || ''} ${item?.description || ''} ${item?.url || ''}`,
+  );
+  return terms.some((term) => title.includes(term))
+    || terms.every((term) => text.includes(term));
+}
+
+export function filterRelevantSearchResults(items, query) {
+  const results = Array.isArray(items) ? items : [];
+  return results.filter((item) => isSearchResultRelevant(query, item));
 }
 
 // This is deliberately a deterministic heuristic, not a claim that a page is
@@ -211,7 +254,8 @@ export function classifySearchResults(items, mode = 'job') {
     .map((item, index) => {
       const url = typeof item.url === 'string' ? item.url : '';
       const text = `${item.title || ''} ${item.description || ''} ${url}`;
-      const article = ARTICLE_SIGNAL.test(text);
+      const titleAndUrl = `${item.title || ''} ${url}`;
+      const article = ARTICLE_SIGNAL.test(text) || INFORMATION_SIGNAL.test(titleAndUrl);
       const scholarshipDocument = scholarship && SCHOLARSHIP_DOCUMENT_URL.test(url);
       const likelyListing = scholarship
         ? scholarshipDocument || (SCHOLARSHIP_TEXT.test(text) && !article)

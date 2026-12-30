@@ -12,6 +12,7 @@ import {
   isProviderChallenge,
   buildJobSearchQuery,
   classifySearchResults,
+  filterRelevantSearchResults,
 } from './src/web.js';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -532,7 +533,9 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
   if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
   const items = parsePracujJobOffers(html);
   if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
-  return normalizeSearchResultItems(items);
+  // Filter before applying the result limit so a relevant card later in the
+  // provider response is not hidden by irrelevant cards at the top.
+  return normalizeSearchResultItems(filterRelevantSearchResults(items, query));
 }
 
 function responseHeader(response, name) {
