@@ -149,6 +149,14 @@ test('dashboard templates and API errors translate without losing values', () =>
     'Żądanie GradBuddy nie powiodło się (kod 429).',
   );
   assert.equal(
+    translateDashboardText('Paying this back would take more than your budget', 'pl'),
+    'Spłata pożyczki przekroczyłaby Twój budżet',
+  );
+  assert.equal(
+    translateDashboardText("You'd borrow $95,247 for college, and paying it back takes at least $1,410 a month. That is more than your budget.", 'pl'),
+    'Szacowana kwota kredytu na studia to $95,247. Minimalna miesięczna rata wynosi $1,410. Przekracza to Twój budżet.',
+  );
+  assert.equal(
     translateDashboardText('monthsCount must be a positive whole number when payoutPeriod is custom.', 'pl'),
     'Wpisz dodatnią liczbę całkowitą miesięcy dla opcji „Inna liczba miesięcy”.',
   );

@@ -331,6 +331,28 @@
   line-height: 1.5;
 }
 
+.college-detail-groups {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.college-detail-group {
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.college-detail-group h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.college-detail-group .kv-table td {
+  font-family: var(--font-sans);
+  overflow-wrap: anywhere;
+}
+
 .source-guide {
   margin: var(--space-4) 0 var(--space-3);
   padding: 0 0 var(--space-3);

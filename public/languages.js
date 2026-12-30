@@ -537,6 +537,39 @@ Object.assign(TRANSLATIONS.en, {
   reviewPlanOfficialLink: 'Review the plan and open the official link.',
   noMatchingPlan: 'No matching plan found',
   yourUsCollegePlanReady: 'Your US college plan is ready',
+  collegeNoPlanReady: 'No matching plan was found. Review the explanation and the official link.',
+  gradbuddyPlanExplanation: 'The plan was calculated by GradBuddy. Review the readable details below and the official link.',
+  gradbuddyNoPlanExplanation: 'The minimum payment exceeds the budget for this plan. The amount needed and minimum budget are shown below.',
+  collegeNameLabel: 'University',
+  collegeHousingLabel: 'Housing',
+  collegeDetailsSchool: 'University and program',
+  collegeDetailsCosts: 'Study costs',
+  collegeDetailsFunding: 'Financial aid and income',
+  collegeDetailsOutcome: 'Plan outcome',
+  collegeTuitionLabel: 'Tuition',
+  collegeRoomAndBoardLabel: 'Room and board',
+  collegeOtherExpensesLabel: 'Other expenses',
+  collegeTotalCostLabel: 'Total study cost',
+  collegeYearsLabel: 'Study duration (years)',
+  collegeGrantsLabel: 'Grants and scholarships',
+  collegeStartingIncomeLabel: 'Starting salary',
+  collegeSalaryYearLabel: 'Salary projection year',
+  collegeOutcomeLabel: 'Plan status',
+  collegeOutcomePlan: 'A plan fits the budget',
+  collegeOutcomeNoPlan: 'No plan fits the budget',
+  collegeOutcomeOverBudget: 'Monthly payments exceed the budget',
+  collegeEstimatedNeedLabel: 'Estimated amount needed',
+  collegeAmountBorrowedLabel: 'Estimated amount borrowed',
+  collegeMinimumPaymentLabel: 'Minimum monthly payment',
+  collegeMinimumBudgetLabel: 'Minimum feasible monthly budget',
+  collegeTotalRepaymentLabel: 'Total repayment cost',
+  degreeBachelors: 'Bachelor’s degree',
+  degreeMasters: 'Master’s degree',
+  degreeAssociate: 'Associate degree',
+  degreeDoctorate: 'Doctorate',
+  housingOnCampus: 'On campus',
+  housingOffCampus: 'Off campus',
+  housingCommuter: 'Commuter',
   unknownError: 'Unknown error.',
   resultCount: '{count} result(s). Choose Load & check.',
   fetchPublicLinkStatusError: 'Could not fetch the public link ({status}).',
@@ -681,6 +714,39 @@ Object.assign(TRANSLATIONS.pl, {
   reviewPlanOfficialLink: 'Sprawdź plan i otwórz oficjalny link.',
   noMatchingPlan: 'Nie znaleziono pasującego planu',
   yourUsCollegePlanReady: 'Twój plan studiów w USA jest gotowy',
+  collegeNoPlanReady: 'Nie znaleziono pasującego planu. Sprawdź wyjaśnienie i oficjalny link.',
+  gradbuddyPlanExplanation: 'Plan został obliczony przez GradBuddy. Sprawdź czytelne szczegóły poniżej i oficjalny link.',
+  gradbuddyNoPlanExplanation: 'Minimalna rata przekracza budżet dla tego planu. Poniżej pokazujemy kwotę potrzebną i minimalny budżet.',
+  collegeNameLabel: 'Uczelnia',
+  collegeHousingLabel: 'Zakwaterowanie',
+  collegeDetailsSchool: 'Uczelnia i kierunek',
+  collegeDetailsCosts: 'Koszty studiów',
+  collegeDetailsFunding: 'Pomoc finansowa i dochód',
+  collegeDetailsOutcome: 'Wynik planu',
+  collegeTuitionLabel: 'Czesne',
+  collegeRoomAndBoardLabel: 'Zakwaterowanie i wyżywienie',
+  collegeOtherExpensesLabel: 'Pozostałe koszty',
+  collegeTotalCostLabel: 'Łączny koszt studiów',
+  collegeYearsLabel: 'Czas studiów (lata)',
+  collegeGrantsLabel: 'Dotacje i stypendia',
+  collegeStartingIncomeLabel: 'Wynagrodzenie początkowe',
+  collegeSalaryYearLabel: 'Rok prognozy wynagrodzenia',
+  collegeOutcomeLabel: 'Status planu',
+  collegeOutcomePlan: 'Znaleziono plan mieszczący się w budżecie',
+  collegeOutcomeNoPlan: 'Żaden plan nie mieści się w budżecie',
+  collegeOutcomeOverBudget: 'Miesięczne raty przekraczają budżet',
+  collegeEstimatedNeedLabel: 'Szacowana kwota potrzebna',
+  collegeAmountBorrowedLabel: 'Szacowana kwota pożyczki',
+  collegeMinimumPaymentLabel: 'Minimalna miesięczna rata',
+  collegeMinimumBudgetLabel: 'Minimalny możliwy budżet miesięczny',
+  collegeTotalRepaymentLabel: 'Łączny koszt spłaty',
+  degreeBachelors: 'Studia licencjackie',
+  degreeMasters: 'Studia magisterskie',
+  degreeAssociate: 'Studia associate',
+  degreeDoctorate: 'Studia doktoranckie',
+  housingOnCampus: 'Na kampusie',
+  housingOffCampus: 'Poza kampusem',
+  housingCommuter: 'Dojazdy',
   unknownError: 'Nieznany błąd.',
   resultCount: '{count} wynik(ów). Wybierz „Załaduj i sprawdź”.',
   fetchPublicLinkStatusError: 'Nie udało się pobrać publicznego linku ({status}).',
@@ -1370,6 +1436,41 @@ export function dashboardTextKey(value) {
   return typeof value === 'string' ? DASHBOARD_TEXT_KEYS.get(value) || null : null;
 }
 
+// GradBuddy returns a versioned response with a few natural-language
+// explanations. Translate the known explanation templates at the UI boundary;
+// keep unknown provider text unchanged rather than inventing a translation.
+const PL_GRADBUDDY_TEXT = new Map(Object.entries({
+  'Paying this back would take more than your budget':
+    'Spłata pożyczki przekroczyłaby Twój budżet',
+  'No plan fit: the monthly payments may be more than the budget allows.':
+    'Nie znaleziono planu: miesięczne raty mogą przekraczać dostępny budżet.',
+}));
+
+const PL_GRADBUDDY_PATTERNS = [
+  [
+    /^You'd borrow \$([\d,]+(?:\.\d+)?) for college, and paying it back takes at least \$([\d,]+(?:\.\d+)?) a month\. That is more than your budget\.$/,
+    (match) => `Szacowana kwota kredytu na studia to $${match[1]}. Minimalna miesięczna rata wynosi $${match[2]}. Przekracza to Twój budżet.`,
+  ],
+  [
+    /^With a \$([\d,]+(?:\.\d+)?) starting salary, we budget (\d+(?:\.\d+)?)% of it for loan payments, about \$([\d,]+(?:\.\d+)?) a month\. This plan's loans would need about \$([\d,]+(?:\.\d+)?) a month\. Keeping loan payments to about (\d+(?:\.\d+)?)% of your salary before taxes leaves room for rent, food and savings\.$/,
+    (match) => `Przy początkowym wynagrodzeniu $${match[1]} przeznaczamy ${match[2]}% na raty, około $${match[3]} miesięcznie. Ten plan wymaga około $${match[4]} miesięcznie. Ograniczenie rat do około ${match[5]}% wynagrodzenia przed opodatkowaniem pozostawia miejsce na czynsz, jedzenie i oszczędności.`,
+  ],
+  [
+    /^At that payment, the loans would be paid off in (\d{4}), for \$([\d,]+(?:\.\d+)?) in total\.$/,
+    (match) => `Przy tej racie pożyczka zostałaby spłacona w ${match[1]}, a łączny koszt wyniósłby $${match[2]}.`,
+  ],
+];
+
+function translateGradbuddyText(value, lang) {
+  if (lang !== 'pl' || typeof value !== 'string') return value;
+  if (PL_GRADBUDDY_TEXT.has(value)) return PL_GRADBUDDY_TEXT.get(value);
+  for (const [pattern, replacement] of PL_GRADBUDDY_PATTERNS) {
+    const match = value.match(pattern);
+    if (match) return replacement(match);
+  }
+  return value;
+}
+
 export function translateDashboardText(value, lang = currentLang) {
   if (typeof value !== 'string') return value;
   const statusKey = STATUS_LABEL_KEYS[value];
@@ -1384,6 +1485,8 @@ export function translateDashboardText(value, lang = currentLang) {
       return interpolateDashboardTemplate(t(lang, templateKey), values);
     }
   }
+  const gradbuddyText = translateGradbuddyText(value, lang);
+  if (gradbuddyText !== value) return gradbuddyText;
   return lang === 'pl' ? translateReportText(value, 'pl') : value;
 }
 

@@ -913,24 +913,180 @@ document.querySelectorAll('[data-college-sample]').forEach((button) => {
   });
 });
 
+const COLLEGE_DEGREE_KEYS = {
+  bachelors: 'degreeBachelors',
+  masters: 'degreeMasters',
+  associate: 'degreeAssociate',
+  doctorate: 'degreeDoctorate',
+};
+
+const COLLEGE_HOUSING_KEYS = {
+  on_campus: 'housingOnCampus',
+  off_campus: 'housingOffCampus',
+  commuter: 'housingCommuter',
+};
+
+const COLLEGE_REASON_KEYS = {
+  'over-budget': 'collegeOutcomeOverBudget',
+  infeasible: 'collegeOutcomeNoPlan',
+};
+
+function collegeFirst(...values) {
+  return values.find((value) => value !== undefined && value !== null && value !== '');
+}
+
+function collegeLocalizedValue(value, keys) {
+  if (value === undefined || value === null || value === '') return null;
+  const key = keys[String(value)];
+  return key ? tr(key) : String(value);
+}
+
+function appendCollegeDetailGroup(container, titleKey, rows) {
+  const visibleRows = rows.filter(([, value]) => value !== undefined && value !== null && value !== '');
+  if (!visibleRows.length) return;
+  const section = make('section', 'college-detail-group');
+  section.appendChild(makeRaw('h4', null, tr(titleKey)));
+  const table = make('table', 'kv-table');
+  for (const [label, value] of visibleRows) {
+    const row = make('tr');
+    // Labels are localized explicitly; values remain provider data.
+    row.appendChild(makeRaw('th', null, label));
+    row.appendChild(makeRaw('td', null, value));
+    table.appendChild(row);
+  }
+  section.appendChild(table);
+  container.appendChild(section);
+}
+
+function renderGradbuddyDetails(data) {
+  const container = byId('gradbuddy-details-content');
+  clear(container);
+  const context = data.context || {};
+  const defaults = data.defaults || {};
+  const person = data.person || {};
+  const costs = defaults.costs || {};
+  const aid = defaults.aid || {};
+  const salary = defaults.salary || {};
+  const outcome = data.outcome || {};
+  const result = data.result || {};
+  const lowest = data.lowest_fixed_payment || {};
+  const noPlan = outcome.kind === 'no-plan' || result.success === false;
+  const formatUsd = (value) => Number.isFinite(value)
+    ? new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 2,
+    }).format(value)
+    : null;
+  const money = (value) => formatUsd(value);
+  const degree = collegeLocalizedValue(
+    collegeFirst(context.degree_type, person.degree_type),
+    COLLEGE_DEGREE_KEYS,
+  );
+  const housing = collegeLocalizedValue(
+    collegeFirst(context.housing, costs.housing),
+    COLLEGE_HOUSING_KEYS,
+  );
+  const outcomeText = noPlan
+    ? tr(COLLEGE_REASON_KEYS[outcome.reason] || 'collegeOutcomeNoPlan')
+    : tr('collegeOutcomePlan');
+  const borrowed = noPlan
+    ? outcome.borrowed_if_funded?.borrowed
+    : collegeFirst(result.total_borrowed, outcome.borrowed_if_funded?.borrowed);
+  const monthlyPayment = noPlan
+    ? collegeFirst(
+      result.minimum_monthly_payment,
+      data.minimum?.minimum_monthly_payment,
+      data.headline?.monthly_payment,
+      lowest.monthly_payment,
+    )
+    : collegeFirst(data.headline?.monthly_payment, result.minimum_monthly_payment);
+  const minimumBudget = collegeFirst(
+    result.minimum_feasible_budget,
+    outcome.minimum_feasible_budget,
+    data.minimum?.minimum_feasible_budget,
+  );
+  const salaryYear = collegeFirst(
+    salary.basis?.projected_to_year,
+    person.starting_income_source?.projected_to_year,
+  );
+
+  appendCollegeDetailGroup(container, 'collegeDetailsSchool', [
+    [tr('collegeNameLabel'), collegeFirst(context.college_name, defaults.college?.name)],
+    [tr('collegeIdLabel'), collegeFirst(context.college_id, defaults.college?.id)],
+    [tr('majorLabel'), collegeFirst(context.major_family?.name, person.major)],
+    [tr('degreeTypeLabel'), degree],
+    [tr('stateLabel'), collegeFirst(context.state, person.state)],
+    [tr('collegeHousingLabel'), housing],
+  ]);
+  appendCollegeDetailGroup(container, 'collegeDetailsCosts', [
+    [tr('collegeTuitionLabel'), money(costs.tuition)],
+    [tr('collegeRoomAndBoardLabel'), money(costs.room_and_board)],
+    [tr('collegeOtherExpensesLabel'), money(costs.other_expenses)],
+    [tr('collegeTotalCostLabel'), money(costs.total)],
+    [tr('collegeYearsLabel'), costs.years],
+  ]);
+  appendCollegeDetailGroup(container, 'collegeDetailsFunding', [
+    [tr('collegeGrantsLabel'), money(aid.grants)],
+    [tr('collegeStartingIncomeLabel'), money(collegeFirst(
+      salary.amount,
+      person.starting_income,
+      result.first_year_income,
+    ))],
+    [tr('collegeSalaryYearLabel'), salaryYear],
+  ]);
+  appendCollegeDetailGroup(container, 'collegeDetailsOutcome', [
+    [tr('collegeOutcomeLabel'), outcomeText],
+    [
+      tr(noPlan ? 'collegeEstimatedNeedLabel' : 'collegeAmountBorrowedLabel'),
+      money(borrowed),
+    ],
+    [tr(noPlan ? 'collegeMinimumPaymentLabel' : 'suggestedMonthlyPayment'), money(monthlyPayment)],
+    [tr('collegeMinimumBudgetLabel'), money(minimumBudget)],
+    [
+      tr('collegeTotalRepaymentLabel'),
+      money(noPlan ? lowest.result?.total_cost : collegeFirst(lowest.result?.total_cost, result.total_cost)),
+    ],
+  ]);
+}
+
 function renderGradbuddy(data) {
   currentGradbuddyData = data;
+  const noPlan = data.outcome?.kind === 'no-plan' || data.result?.success === false;
   const linkContainer = byId('gradbuddy-link');
   clear(linkContainer);
-  const link = makeHttpsLink(data.link?.url, 'Open US college plan');
+  const link = makeHttpsLink(data.link?.url, tr('openUsCollegePlan'));
   if (link) linkContainer.appendChild(link);
-  else linkContainer.appendChild(make('p', null, 'No safe HTTPS link was returned.'));
+  else linkContainer.appendChild(make('p', null, tr('noSafeHttpsLink')));
 
   const summary = byId('gradbuddy-summary');
   clear(summary);
   const explanation = data.explanation;
-  const fallbackTitle = data.outcome?.kind === 'no-plan'
-    ? 'No matching plan found'
-    : 'Your US college plan is ready';
-  byId('gradbuddy-title').textContent = translateDashboardText(
-    asText(explanation?.title, fallbackTitle),
-  );
-  if (explanation?.lead) summary.appendChild(make('p', null, explanation.lead));
+  const titleNode = byId('gradbuddy-title');
+  const providerTitle = asText(explanation?.title, '');
+  const isPolish = getLang() === 'pl';
+  const localizedProviderText = (value) => {
+    const text = asText(value, '');
+    if (!text) return null;
+    if (!isPolish) return text;
+    const translated = translateDashboardText(text);
+    // Do not leak an untranslated provider narrative into the Polish UI.
+    // Structured values and the readable details below remain available.
+    return translated === text ? null : translated;
+  };
+  // A provider title is data, not a static data-lang-text label. Removing the
+  // old attribute prevents applyTranslations() from replacing it on a language
+  // switch before renderGradbuddy() runs again.
+  titleNode.removeAttribute('data-lang-text');
+  titleNode.textContent = localizedProviderText(providerTitle)
+    || tr(noPlan ? 'noMatchingPlan' : 'yourUsCollegePlanReady');
+  const lead = localizedProviderText(explanation?.lead);
+  if (lead) summary.appendChild(makeRaw('p', null, lead));
+  else if (explanation?.lead) {
+    summary.appendChild(make('p', null, tr(
+      noPlan ? 'gradbuddyNoPlanExplanation' : 'gradbuddyPlanExplanation',
+    )));
+  }
 
   const formatUsd = (value) => new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -938,28 +1094,61 @@ function renderGradbuddy(data) {
     maximumFractionDigits: 2,
   }).format(value);
   const summaryItems = [];
-  if (Number.isFinite(data.result?.total_borrowed)) {
-    summaryItems.push(['Estimated total borrowed', formatUsd(data.result.total_borrowed)]);
+  const borrowed = noPlan
+    ? data.outcome?.borrowed_if_funded?.borrowed
+    : data.result?.total_borrowed;
+  if (Number.isFinite(borrowed)) {
+    summaryItems.push([
+      tr(noPlan ? 'collegeEstimatedNeedLabel' : 'estimatedTotalBorrowed'),
+      formatUsd(borrowed),
+    ]);
   }
-  if (Number.isFinite(data.headline?.monthly_payment)) {
-    summaryItems.push(['Suggested monthly payment', formatUsd(data.headline.monthly_payment)]);
+  const monthlyPayment = noPlan
+    ? collegeFirst(
+      data.result?.minimum_monthly_payment,
+      data.minimum?.minimum_monthly_payment,
+      data.headline?.monthly_payment,
+      data.lowest_fixed_payment?.monthly_payment,
+    )
+    : collegeFirst(data.headline?.monthly_payment, data.result?.minimum_monthly_payment);
+  if (Number.isFinite(monthlyPayment)) {
+    summaryItems.push([
+      tr(noPlan ? 'collegeMinimumPaymentLabel' : 'suggestedMonthlyPayment'),
+      formatUsd(monthlyPayment),
+    ]);
+  }
+  const minimumBudget = collegeFirst(
+    data.result?.minimum_feasible_budget,
+    data.outcome?.minimum_feasible_budget,
+    data.minimum?.minimum_feasible_budget,
+  );
+  if (noPlan && Number.isFinite(minimumBudget)) {
+    summaryItems.push([tr('collegeMinimumBudgetLabel'), formatUsd(minimumBudget)]);
   }
   for (const [label, value] of summaryItems) {
     const item = make('div', 'dashboard-summary-item');
-    item.appendChild(make('strong', null, label));
-    item.appendChild(make('span', null, value));
+    item.appendChild(makeRaw('strong', null, label));
+    item.appendChild(makeRaw('span', null, value));
     summary.appendChild(item);
   }
   if (Array.isArray(explanation?.details) && explanation.details.length) {
     const details = make('ul');
-    for (const detail of explanation.details) details.appendChild(make('li', null, detail));
-    summary.appendChild(details);
+    for (const detail of explanation.details) {
+      const text = localizedProviderText(detail);
+      if (text) details.appendChild(makeRaw('li', null, text));
+    }
+    if (isPolish && !details.childElementCount) {
+      details.appendChild(make('li', null, tr(
+        noPlan ? 'gradbuddyNoPlanExplanation' : 'gradbuddyPlanExplanation',
+      )));
+    }
+    if (details.childElementCount) summary.appendChild(details);
   }
   if (!summary.childElementCount) {
-    summary.appendChild(make('p', null, 'Review the plan and open the official link.'));
+    summary.appendChild(make('p', null, tr('reviewPlanOfficialLink')));
   }
 
-  byId('gradbuddy-json').textContent = JSON.stringify(data, null, 2);
+  renderGradbuddyDetails(data);
   gradbuddyResult.hidden = false;
 }
 
@@ -969,7 +1158,7 @@ gradbuddyForm.addEventListener('submit', async (event) => {
   submit.disabled = true;
   currentGradbuddyData = null;
   gradbuddyResult.hidden = true;
-  setStatus(gradbuddyStatus, 'Contacting GradBuddy…');
+  setStatus(gradbuddyStatus, tr('contactingGradbuddy'));
 
   try {
     const numberField = (id, labelKey) => {
@@ -1007,10 +1196,15 @@ gradbuddyForm.addEventListener('submit', async (event) => {
       throw new Error(asText(data?.error, fallback));
     }
     renderGradbuddy(data);
-    setStatus(gradbuddyStatus, 'Your US college plan is ready. Review the result and the official link.', 'success');
+    const noPlan = data.outcome?.kind === 'no-plan' || data.result?.success === false;
+    setStatus(
+      gradbuddyStatus,
+      tr(noPlan ? 'collegeNoPlanReady' : 'collegePlanReady'),
+      'success',
+    );
   } catch (error) {
     gradbuddyResult.hidden = true;
-    setStatus(gradbuddyStatus, error.message || 'Could not fetch a GradBuddy plan.', 'error');
+    setStatus(gradbuddyStatus, error.message || tr('couldNotFetchGradbuddy'), 'error');
   } finally {
     submit.disabled = false;
   }

@@ -38,6 +38,7 @@ test('dashboard exposes three simple tabs and hides technical board controls', (
     'id="scholarship-search-results"',
     'id="scholarship-form"',
     'id="gradbuddy-form"',
+    'id="gradbuddy-details-content"',
     'Augsburg University',
     'Carleton College',
     'Macalester College',
@@ -53,6 +54,7 @@ test('dashboard exposes three simple tabs and hides technical board controls', (
     'Partner (optional)',
     'Technical details (optional)',
     'GradBuddy response',
+    'id="gradbuddy-json"',
     'id="gb-partner"',
   ]) {
     assert.equal(html.includes(removed), false, removed);
@@ -92,7 +94,9 @@ test('dashboard uses safe rendering, deterministic scholarships, and separate AP
   assert.ok(js.includes('mode: searchMode'));
   assert.ok(js.includes("tr('noJobOffersFound')"));
   assert.ok(js.includes('renderScholarshipEvidence'));
+  assert.ok(js.includes('renderGradbuddyDetails'));
   assert.equal(js.includes('JSON.stringify(result.parsed'), false);
+  assert.equal(js.includes('JSON.stringify(data, null, 2)'), false);
   assert.ok(js.includes('textContent'));
   assert.equal(js.includes('innerHTML'), false);
   assert.equal(js.includes('gb-partner'), false);

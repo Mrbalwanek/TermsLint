@@ -277,6 +277,95 @@ test('college demo examples fill synthetic form values without submitting', asyn
   expect(gradbuddyCalls).toBe(0);
 });
 
+test('college result shows readable localized details instead of raw JSON', async ({ page }) => {
+  const response = {
+    ok: true,
+    context: {
+      college_id: '173045',
+      college_name: 'Augsburg University',
+      degree_type: 'bachelors',
+      state: 'MN',
+      housing: 'on_campus',
+      major_family: { name: 'Computer Science' },
+    },
+    person: {
+      major: 'Computer Science',
+      degree_type: 'bachelors',
+      state: 'MN',
+      starting_income: 82286,
+    },
+    defaults: {
+      college: { id: '173045', name: 'Augsburg University' },
+      costs: {
+        tuition: 50686,
+        room_and_board: 18839,
+        other_expenses: 4829,
+        total: 74354,
+        housing: 'on_campus',
+        years: 4,
+      },
+      aid: { grants: 47093 },
+      salary: { amount: 82286, basis: { projected_to_year: 2031 } },
+    },
+    outcome: {
+      kind: 'no-plan',
+      reason: 'over-budget',
+      borrowed_if_funded: { borrowed: 95247 },
+      minimum_feasible_budget: 1401,
+    },
+    result: {
+      success: false,
+      total_borrowed: 0,
+      minimum_monthly_payment: 1400.38,
+      minimum_feasible_budget: 1401,
+      first_year_income: 82286,
+      total_cost: 0,
+    },
+    lowest_fixed_payment: {
+      monthly_payment: 1401,
+      result: { total_cost: 181013 },
+    },
+    explanation: {
+      title: 'Paying this back would take more than your budget',
+      lead: "You'd borrow $95,247 for college, and paying it back takes at least $1,410 a month. That is more than your budget.",
+      details: [
+        "With a $82,286 starting salary, we budget 20% of it for loan payments, about $1,371 a month. This plan's loans would need about $1,410 a month. Keeping loan payments to about 20% of your salary before taxes leaves room for rent, food and savings.",
+        'At that payment, the loans would be paid off in 2042, for $181,013 in total.',
+        'A provider detail without a Polish translation',
+      ],
+    },
+    link: { url: 'https://example.com/college-plan' },
+  };
+  await page.route('**/api/gradbuddy-plan', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(response) });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('button[data-lang="pl"]').click();
+  await page.locator('#tab-college').click();
+  await page.locator('#gradbuddy-form button[type="submit"]').click();
+
+  await expect(page.locator('#gradbuddy-result')).toBeVisible();
+  await expect(page.locator('#gradbuddy-title')).toHaveText('Spłata pożyczki przekroczyłaby Twój budżet');
+  await expect(page.locator('#gradbuddy-summary')).toContainText('Szacowana kwota potrzebna');
+  await expect(page.locator('#gradbuddy-summary')).toContainText('Przy początkowym wynagrodzeniu');
+  await expect(page.locator('#gradbuddy-summary')).not.toContainText('A provider detail without a Polish translation');
+  await expect(page.locator('#gradbuddy-summary')).not.toContainText('$0.00');
+  await expect(page.locator('#gradbuddy-status')).toContainText('Nie znaleziono pasującego planu');
+  await expect(page.locator('#gradbuddy-details-content')).toContainText('Koszty studiów');
+  await expect(page.locator('#gradbuddy-details-content')).toContainText('Augsburg University');
+  await expect(page.locator('#gradbuddy-details-content')).not.toContainText('"borrowing_strategy"');
+  await expect(page.locator('#gradbuddy-json')).toHaveCount(0);
+
+  await page.locator('#gradbuddy-details summary').click();
+  await expect(page.locator('#gradbuddy-details-content')).toBeVisible();
+  await page.locator('button[data-lang="en"]').click();
+  await expect(page.locator('#gradbuddy-title')).toHaveText('Paying this back would take more than your budget');
+  await expect(page.locator('#gradbuddy-summary')).toContainText('A provider detail without a Polish translation');
+  await expect(page.locator('#gradbuddy-details-content')).toContainText('Study costs');
+  await expect(page.locator('#gradbuddy-details-content')).toContainText('Bachelor’s degree');
+});
+
 test('manual text recovery works when search providers return challenges', async ({ page }) => {
   let searchCalls = 0;
   let fetchCalls = 0;
