@@ -201,8 +201,23 @@ async function requestJobOffers(query) {
     primaryError = error;
   }
 
-  const fallbackResults = await requestWebSearch(query, 'job');
-  if (fallbackResults.length > 0) return present(fallbackResults);
+  let fallbackError = null;
+  try {
+    const fallbackResults = await requestWebSearch(query, 'job');
+    if (fallbackResults.length > 0) return present(fallbackResults);
+  } catch (error) {
+    fallbackError = error;
+  }
+
+  // General results are the final fallback when both job-specific providers fail.
+  try {
+    const webResults = await requestWebSearch(query, 'web');
+    if (webResults.length > 0) return present(webResults);
+  } catch (error) {
+    throw fallbackError || primaryError || error;
+  }
+
+  if (fallbackError) throw fallbackError;
   if (primaryError) throw primaryError;
   return [];
 }

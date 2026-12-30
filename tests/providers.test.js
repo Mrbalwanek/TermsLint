@@ -101,10 +101,17 @@ test('Pracuj fixture parses changed HTML structure', async () => {
     url: 'https://pracuj.pl/praca/changed-oferta,oferta,456',
     description: 'Changed & Co · Kraków · 40 zł brutto / godz. · Umowa o pracę',
   }]);
+
+  const withHrChallengeLink = html.replace(
+    '</body>',
+    '<a data-test="linkHrChallenges">HR Challenges</a></body>',
+  );
+  assert.equal(parsePracujJobOffers(withHrChallengeLink)?.[0]?.title, 'Changed structure');
 });
 
 test('Pracuj fixtures reject CAPTCHA and unreadable responses and accept empty results', async () => {
   assert.equal(parsePracujJobOffers(await fixture('pracuj-captcha.html')), null);
+  assert.equal(parsePracujJobOffers('<html><body>Just a moment...</body></html>'), null);
   assert.equal(parsePracujJobOffers(await fixture('unreadable.txt')), null);
   assert.deepEqual(parsePracujJobOffers(await fixture('pracuj-empty.html')), []);
 });
@@ -133,6 +140,28 @@ test('DuckDuckGo and Pracuj API timeouts return safe 504 responses', async () =>
       const data = await res.json();
       assert.equal(data.ok, false);
       assert.equal(data.errorCode, 'UPSTREAM_TIMEOUT');
+    }
+  });
+});
+
+test('DuckDuckGo and Pracuj API report provider challenges', async () => {
+  await withServer({
+    apiKey: '',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 202,
+      text: async () => '<html><body>Anomaly</body></html>',
+    }),
+  }, async (baseUrl) => {
+    for (const body of [
+      { query: 'student', mode: 'job' },
+      { query: 'student', mode: 'offers' },
+    ]) {
+      const res = await postSearch(baseUrl, body);
+      assert.equal(res.status, 503);
+      const data = await res.json();
+      assert.equal(data.ok, false);
+      assert.equal(data.errorCode, 'SEARCH_PROVIDER_CHALLENGE');
     }
   });
 });

@@ -70,8 +70,10 @@ function htmlAttribute(attributes, name) {
   return match ? decodeEntities(match[1] ?? match[2] ?? match[3] ?? '') : '';
 }
 
-function isProviderChallenge(html) {
-  return /(?:captcha|challenge|anomaly|verify your browser|sprawdź, czy nie jesteś robotem)/i.test(html);
+export function isProviderChallenge(html) {
+  const text = htmlToText(html);
+  return /(?:\bcaptcha\b|\bchallenge\b|\banomaly\b|verify your browser|sprawdź, czy nie jesteś robotem|just a moment)/i.test(text)
+    || /<(?:div|section|form|iframe)\b[^>]*\b(?:class|id)\s*=\s*["'][^"']*(?:captcha|challenge)[^"']*["']/i.test(html);
 }
 
 // DuckDuckGo's HTML result page is used only as a no-key fallback. Pair title

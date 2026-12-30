@@ -9,6 +9,7 @@ import {
   htmlToText,
   parseDuckDuckGoResults,
   parsePracujJobOffers,
+  isProviderChallenge,
   buildJobSearchQuery,
   classifySearchResults,
 } from './src/web.js';
@@ -521,12 +522,14 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
     signal: AbortSignal.timeout(timeoutMs),
     redirect: 'error',
   });
+  if (response.status === 202) throw new Error('SEARCH_PROVIDER_CHALLENGE');
   if (!response.ok) throw new Error(`PRACUJ_HTTP_${response.status}`);
   const contentType = responseHeader(response, 'content-type').toLowerCase();
   if (contentType && !contentType.includes('html') && !contentType.includes('xhtml')) {
     throw new Error('INVALID_UPSTREAM_RESPONSE');
   }
   const html = await readLimitedText(response, MAX_JOB_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
+  if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
   const items = parsePracujJobOffers(html);
   if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
   return normalizeSearchResultItems(items);
@@ -542,6 +545,17 @@ function apiErrorPayload(error, fallbackMessage, statusCode = 502) {
     || error?.message === 'SEARCH_RESPONSE_TOO_LARGE'
     || error?.message === 'PAGE_RESPONSE_TOO_LARGE';
   const invalidResponse = error?.message === 'INVALID_UPSTREAM_RESPONSE';
+  const providerChallenge = error?.message === 'SEARCH_PROVIDER_CHALLENGE';
+  if (providerChallenge) {
+    return {
+      statusCode: 503,
+      payload: {
+        ok: false,
+        errorCode: 'SEARCH_PROVIDER_CHALLENGE',
+        error: 'The search provider is showing a verification challenge. Try again later or paste the text manually.',
+      },
+    };
+  }
   return {
     statusCode: timedOut ? 504 : tooLarge ? 422 : invalidResponse ? 502 : statusCode,
     payload: {
@@ -861,6 +875,7 @@ export function createAppServer({
               signal: AbortSignal.timeout(fetchTimeoutMs),
               redirect: 'error',
             });
+            if (response.status === 202) throw new Error('SEARCH_PROVIDER_CHALLENGE');
             if (!response.ok) {
               sendJson(res, 502, {
                 ok: false,
@@ -870,6 +885,7 @@ export function createAppServer({
               return;
             }
             const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
+            if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
             const items = parseDuckDuckGoResults(html);
             if (!items) {
               sendJson(res, 502, {

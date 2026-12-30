@@ -101,7 +101,7 @@ export const TRANSLATIONS = {
     rulesLoadError: 'Could not load rules/pl.json.',
     missingFieldsTitle: 'Missing fields to complete:',
     noFlagsMessage: 'No textual flags. The report still requires ZUS or PIT context.',
-    noFlagsContextMessage: 'No configured rules were run for the provided data.',
+    noFlagsContextMessage: 'The configured checks found no issues for the provided data.',
     officialSource: 'Official source',
     source: 'Source',
     effectiveFrom: 'Effective from',
@@ -238,7 +238,7 @@ export const TRANSLATIONS = {
     rulesLoadError: 'Nie udało się wczytać rules/pl.json.',
     missingFieldsTitle: 'Braki do uzupełnienia:',
     noFlagsMessage: 'Nie ma flag tekstowych. Raport wymaga jednak uzupełnienia kontekstu ZUS lub PIT.',
-    noFlagsContextMessage: 'Nie uruchomiono skonfigurowanych reguł dla podanych danych.',
+    noFlagsContextMessage: 'Skonfigurowane sprawdzenia nie znalazły problemów dla podanych danych.',
     officialSource: 'Oficjalne źródło',
     source: 'Źródło',
     effectiveFrom: 'Obowiązuje od',
@@ -733,6 +733,8 @@ const PL_REPORT_TEXT = new Map(Object.entries({
     'Wyszukiwanie w sieci jest chwilowo niedostępne. Spróbuj publicznego linku albo wklej tekst oferty.',
   'The search provider returned an unreadable response. Try again or paste the offer text.':
     'Dostawca wyszukiwania zwrócił nieczytelną odpowiedź. Spróbuj ponownie albo wklej tekst oferty.',
+  'The search provider is showing a verification challenge. Try again later or paste the text manually.':
+    'Dostawca wyszukiwania wyświetla weryfikację. Spróbuj ponownie później albo wklej tekst oferty.',
   'The web service timed out. Try again or paste the text manually.':
     'Usługa sieciowa przekroczyła czas odpowiedzi. Spróbuj ponownie albo wklej tekst ręcznie.',
   'The web service returned too much data. Paste the relevant text manually.':
