@@ -580,3 +580,93 @@ test('live fetch trimming notice and provider recovery remain available', async 
   await expect(page.locator('#offer-search-results')).toContainText('No job offers found');
   expect(searchCalls).toBe(1);
 });
+
+test('search results use three-card pages and the filter hides cards visually', async ({ page }) => {
+  const results = Array.from({ length: 7 }, (_, index) => ({
+    title: `Result ${index + 1}`,
+    url: `https://example.com/result-${index + 1}`,
+    description: `Description ${index + 1}`,
+    category: index >= 5 ? 'article_or_info' : 'likely_listing',
+  }));
+  await page.route('**/api/search-web', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results, provider: 'test', searchType: 'scholarship' }),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#tab-scholarships').click();
+  await page.locator('#scholarship-search-query').fill('student');
+  await page.locator('#scholarship-search-form button[type="submit"]').click();
+
+  const visibleCards = page.locator('#scholarship-search-results .dashboard-search-result:visible');
+  const pagination = page.locator('#scholarship-search-results .dashboard-search-pagination');
+  const pageStatus = page.locator('#scholarship-search-results .dashboard-search-page-status');
+  const visibleTitles = () => page.locator('#scholarship-search-results .dashboard-search-result')
+    .evaluateAll((cards) => cards
+      .filter((card) => !card.hidden)
+      .map((card) => card.querySelector('a')?.textContent));
+
+  await expect(visibleCards).toHaveCount(3);
+  await expect(pageStatus).toHaveText('Page 1 / 3');
+  expect(await visibleTitles()).toEqual(['Result 1', 'Result 2', 'Result 3']);
+
+  await page.locator('#scholarship-search-results [data-page="2"]').click();
+  await expect(visibleCards).toHaveCount(3);
+  await expect(pageStatus).toHaveText('Page 2 / 3');
+  expect(await visibleTitles()).toEqual(['Result 4', 'Result 5', 'Result 6']);
+
+  await pagination.getByRole('button', { name: 'Previous', exact: true }).click();
+  await expect(pageStatus).toHaveText('Page 1 / 3');
+  expect(await visibleTitles()).toEqual(['Result 1', 'Result 2', 'Result 3']);
+  await pagination.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(pageStatus).toHaveText('Page 2 / 3');
+  expect(await visibleTitles()).toEqual(['Result 4', 'Result 5', 'Result 6']);
+
+  await page.locator('button[data-lang="pl"]').click();
+  await expect(pageStatus).toHaveText('Strona 2 / 3');
+  await expect(page.locator('#scholarship-search-results .dashboard-search-pagination')).toHaveAttribute(
+    'aria-label',
+    'Strony wyników wyszukiwania',
+  );
+  await page.locator('button[data-lang="en"]').click();
+
+  await pagination.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(visibleCards).toHaveCount(1);
+  await expect(pageStatus).toHaveText('Page 3 / 3');
+  expect(await visibleTitles()).toEqual(['Result 7']);
+  await expect(pagination.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+
+  await page.locator('#scholarship-search-query').fill('scholarship for students');
+  await page.locator('#scholarship-search-form button[type="submit"]').click();
+  await expect(pageStatus).toHaveText('Page 1 / 3');
+  await expect(visibleCards).toHaveCount(3);
+  expect(await visibleTitles()).toEqual(['Result 1', 'Result 2', 'Result 3']);
+
+  await pagination.locator('[data-page="3"]').click();
+  await expect(pageStatus).toHaveText('Page 3 / 3');
+  const filter = page.locator('#scholarship-search-results .dashboard-search-filter input');
+  await filter.check();
+  await expect(page.locator('#scholarship-search-status')).toHaveText('5 result(s). Choose Load & check.');
+  await expect(pageStatus).toHaveText('Page 1 / 2');
+  await expect(visibleCards).toHaveCount(3);
+  expect(await visibleTitles()).toEqual(['Result 1', 'Result 2', 'Result 3']);
+  const hiddenDisplays = await page.locator('#scholarship-search-results .dashboard-search-result')
+    .evaluateAll((cards) => cards
+      .filter((card) => card.hidden)
+      .map((card) => getComputedStyle(card).display));
+  expect(hiddenDisplays.length).toBeGreaterThan(0);
+  expect(hiddenDisplays.every((display) => display === 'none')).toBe(true);
+
+  await page.locator('#scholarship-search-results [data-page="2"]').click();
+  await expect(visibleCards).toHaveCount(2);
+  expect(await visibleTitles()).toEqual(['Result 4', 'Result 5']);
+
+  await filter.uncheck();
+  await expect(pageStatus).toHaveText('Page 1 / 3');
+  await expect(visibleCards).toHaveCount(3);
+  await page.addScriptTag({ content: axeSource });
+  expect(await scanForViolations(page)).toEqual([]);
+});

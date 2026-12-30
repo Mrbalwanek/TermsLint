@@ -253,11 +253,21 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
   const emptyMessage = isOfferSearch ? tr('noJobOffersFound') : tr('noSafeResults');
   const searchingMessage = isOfferSearch ? tr('searchingJobOffers') : tr('searchingWeb');
 
+  const resultsPerPage = 3;
   let currentResults = [];
   let hideArticlesOrInfo = false;
+  let currentPage = 1;
+  let renderedItems = [];
+  let pagination = null;
+  let pageStatus = null;
+  let filterEmpty = null;
+
+  function getVisibleResults() {
+    return filterSearchResults(currentResults, { hideArticlesOrInfo });
+  }
 
   function updateResultStatus() {
-    const visibleResults = filterSearchResults(currentResults, { hideArticlesOrInfo });
+    const visibleResults = getVisibleResults();
     if (visibleResults.length) {
       setStatus(status, tr('resultCount', { count: visibleResults.length }), 'success');
     } else {
@@ -265,8 +275,97 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     }
   }
 
+  function updatePaginationTranslations() {
+    if (!pagination) return;
+    pagination.setAttribute('aria-label', tr('searchPaginationAria'));
+    const totalPages = Math.ceil(getVisibleResults().length / resultsPerPage);
+    if (pageStatus && totalPages > 1) {
+      pageStatus.textContent = tr('searchPageStatus', { page: currentPage, total: totalPages });
+    }
+    for (const button of pagination.querySelectorAll('[data-page]')) {
+      button.setAttribute('aria-label', tr('searchGoToPage', { page: Number(button.dataset.page) }));
+    }
+  }
+
+  function updatePagination() {
+    if (!pagination) return;
+    const totalPages = Math.ceil(getVisibleResults().length / resultsPerPage);
+    currentPage = totalPages ? Math.min(currentPage, totalPages) : 1;
+    clear(pagination);
+    pageStatus = null;
+    if (totalPages <= 1) {
+      pagination.hidden = true;
+      return;
+    }
+
+    pagination.hidden = false;
+    pagination.setAttribute('aria-label', tr('searchPaginationAria'));
+    const previousButton = make('button', 'btn btn-secondary', tr('searchPreviousPage'));
+    previousButton.type = 'button';
+    previousButton.dataset.langText = 'searchPreviousPage';
+    previousButton.disabled = currentPage === 1;
+    previousButton.addEventListener('click', () => goToPage(currentPage - 1));
+    pagination.appendChild(previousButton);
+
+    pageStatus = make('span', 'dashboard-search-page-status', tr('searchPageStatus', {
+      page: currentPage,
+      total: totalPages,
+    }));
+    pageStatus.setAttribute('aria-live', 'polite');
+    pagination.appendChild(pageStatus);
+
+    for (let page = 1; page <= totalPages; page += 1) {
+      const pageButton = make('button', 'btn btn-secondary dashboard-search-page-button', String(page));
+      pageButton.type = 'button';
+      pageButton.dataset.page = String(page);
+      pageButton.setAttribute('aria-label', tr('searchGoToPage', { page }));
+      if (page === currentPage) pageButton.setAttribute('aria-current', 'page');
+      pageButton.addEventListener('click', () => goToPage(page));
+      pagination.appendChild(pageButton);
+    }
+
+    const nextButton = make('button', 'btn btn-secondary', tr('searchNextPage'));
+    nextButton.type = 'button';
+    nextButton.dataset.langText = 'searchNextPage';
+    nextButton.disabled = currentPage === totalPages;
+    nextButton.addEventListener('click', () => goToPage(currentPage + 1));
+    pagination.appendChild(nextButton);
+  }
+
+  function renderPage() {
+    const visibleResults = getVisibleResults();
+    const totalPages = Math.ceil(visibleResults.length / resultsPerPage);
+    currentPage = totalPages ? Math.min(currentPage, totalPages) : 1;
+    const start = (currentPage - 1) * resultsPerPage;
+    const pageUrls = new Set(
+      visibleResults.slice(start, start + resultsPerPage).map((result) => result.url),
+    );
+    for (const { item, result } of renderedItems) {
+      item.hidden = !pageUrls.has(result.url);
+    }
+    if (filterEmpty) filterEmpty.hidden = visibleResults.length > 0;
+    updatePagination();
+    updateResultStatus();
+  }
+
+  function goToPage(page) {
+    const totalPages = Math.ceil(getVisibleResults().length / resultsPerPage);
+    if (page < 1 || page > totalPages || page === currentPage) return;
+    currentPage = page;
+    renderPage();
+    const firstVisible = renderedItems.find(({ item }) => !item.hidden)?.item;
+    const firstControl = firstVisible?.querySelector('a, button');
+    firstVisible?.scrollIntoView({ block: 'start' });
+    firstControl?.focus({ preventScroll: true });
+  }
+
   function renderResults(results) {
     currentResults = results;
+    currentPage = 1;
+    renderedItems = [];
+    pagination = null;
+    pageStatus = null;
+    filterEmpty = null;
     clear(resultsContainer);
     if (results.length === 0) {
       resultsContainer.appendChild(make('p', null, emptyMessage));
@@ -275,7 +374,6 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       return;
     }
 
-    const renderedItems = [];
     const list = make('ul', 'dashboard-search-list');
     for (const result of results) {
       const item = make('li', 'dashboard-search-result');
@@ -323,7 +421,7 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       renderedItems.push({ item, result });
     }
 
-    const filterEmpty = make('p', 'dashboard-filter-empty', tr('noVisibleResults'));
+    filterEmpty = make('p', 'dashboard-filter-empty', tr('noVisibleResults'));
     filterEmpty.hidden = true;
     if (results.some((result) => result.category === 'article_or_info')) {
       const filterLabel = make('label', 'dashboard-search-filter');
@@ -332,28 +430,22 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       filterInput.checked = hideArticlesOrInfo;
       filterInput.addEventListener('change', () => {
         hideArticlesOrInfo = filterInput.checked;
-        const visible = filterSearchResults(currentResults, { hideArticlesOrInfo });
-        const visibleUrls = new Set(visible.map((result) => result.url));
-        for (const { item, result } of renderedItems) item.hidden = !visibleUrls.has(result.url);
-        filterEmpty.hidden = visible.length > 0;
-        updateResultStatus();
+        currentPage = 1;
+        renderPage();
       });
       filterLabel.appendChild(filterInput);
       filterLabel.appendChild(make('span', null, tr('hideArticleOrInfo')));
       resultsContainer.appendChild(filterLabel);
     }
+    pagination = make('nav', 'dashboard-search-pagination');
     resultsContainer.appendChild(list);
     resultsContainer.appendChild(filterEmpty);
+    resultsContainer.appendChild(pagination);
     resultsContainer.hidden = false;
-
-    if (hideArticlesOrInfo) {
-      const visible = filterSearchResults(currentResults, { hideArticlesOrInfo });
-      const visibleUrls = new Set(visible.map((result) => result.url));
-      for (const { item, result } of renderedItems) item.hidden = !visibleUrls.has(result.url);
-      filterEmpty.hidden = visible.length > 0;
-    }
-    updateResultStatus();
+    renderPage();
   }
+
+  document.addEventListener('termslint:language', updatePaginationTranslations);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -364,6 +456,13 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     }
 
     submit.disabled = true;
+    currentResults = [];
+    currentPage = 1;
+    hideArticlesOrInfo = false;
+    renderedItems = [];
+    pagination = null;
+    pageStatus = null;
+    filterEmpty = null;
     resultsContainer.hidden = true;
     clear(resultsContainer);
     setStatus(status, searchingMessage);
@@ -371,7 +470,6 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       const response = searchMode === 'job'
         ? { results: await requestJobOffers(query) }
         : await requestWebSearch(query, searchMode);
-      hideArticlesOrInfo = false;
       renderResults(response.results);
     } catch (error) {
       const message = error.message || tr('couldNotSearchWeb');

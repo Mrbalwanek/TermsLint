@@ -689,6 +689,10 @@
   background: var(--paper);
 }
 
+.dashboard-search-result[hidden] {
+  display: none;
+}
+
 .dashboard-search-result p {
   margin: 0;
   color: var(--ink-soft);
@@ -737,6 +741,29 @@
 
 .dashboard-filter-empty[hidden] {
   display: none;
+}
+
+.dashboard-search-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.dashboard-search-pagination[hidden] {
+  display: none;
+}
+
+.dashboard-search-page-status {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.dashboard-search-page-button[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  font-weight: 700;
 }
 
 @media (max-width: 700px) {
