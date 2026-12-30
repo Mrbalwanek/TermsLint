@@ -777,6 +777,44 @@ Object.assign(TRANSLATIONS.pl, {
   stateCodeError: 'Stan musi być dwuliterowym kodem.',
 });
 
+Object.assign(TRANSLATIONS.en, {
+  collegeCompareActionsAria: 'Save this result for comparison',
+  collegeSaveVariantA: 'Save current as Variant A',
+  collegeSaveVariantB: 'Save current as Variant B',
+  collegeCompareTitle: 'Compare two US college plans',
+  collegeCompareIntro: 'Save the current result as Variant A, then change the form and save another result as Variant B.',
+  collegeClearComparison: 'Clear comparison',
+  collegeCompareMetric: 'Metric',
+  collegeVariantA: 'Variant A',
+  collegeVariantB: 'Variant B',
+  collegeCompareNeedBoth: 'Save both results to see the side-by-side comparison.',
+  collegeVariantSaved: 'Variant {variant} saved.',
+  collegeCompareBorrowedLabel: 'Amount borrowed / needed',
+  collegeComparePaymentLabel: 'Monthly payment / minimum payment',
+  collegeCompareOfficialLink: 'Official plan link',
+  collegeCompareNote: 'Values are from GradBuddy; TermsLint does not choose a winner or optimize the plan.',
+  collegeFormChanged: 'Form changed. Get a new plan before saving it as a comparison variant.',
+});
+
+Object.assign(TRANSLATIONS.pl, {
+  collegeCompareActionsAria: 'Zapisz ten wynik do porównania',
+  collegeSaveVariantA: 'Zapisz bieżący jako wariant A',
+  collegeSaveVariantB: 'Zapisz bieżący jako wariant B',
+  collegeCompareTitle: 'Porównaj dwa plany studiów w USA',
+  collegeCompareIntro: 'Zapisz bieżący wynik jako wariant A, zmień formularz i zapisz kolejny wynik jako wariant B.',
+  collegeClearComparison: 'Wyczyść porównanie',
+  collegeCompareMetric: 'Parametr',
+  collegeVariantA: 'Wariant A',
+  collegeVariantB: 'Wariant B',
+  collegeCompareNeedBoth: 'Zapisz oba wyniki, aby zobaczyć porównanie obok siebie.',
+  collegeVariantSaved: 'Zapisano wariant {variant}.',
+  collegeCompareBorrowedLabel: 'Kwota pożyczki / potrzebna',
+  collegeComparePaymentLabel: 'Miesięczna rata / minimalna rata',
+  collegeCompareOfficialLink: 'Oficjalny link do planu',
+  collegeCompareNote: 'Wartości pochodzą z GradBuddy; TermsLint nie wskazuje zwycięzcy ani nie optymalizuje planu.',
+  collegeFormChanged: 'Formularz został zmieniony. Pobierz nowy plan przed zapisaniem go jako wariantu porównania.',
+});
+
 const FIELD_HELP_TRANSLATIONS = {
   en: {
     payoutDateUnknown: "I don't know",

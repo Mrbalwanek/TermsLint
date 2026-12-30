@@ -773,11 +773,24 @@
           <h3 id="gradbuddy-title" data-lang-text="yourCollegePlan">Your US college plan</h3>
           <div id="gradbuddy-summary" class="dashboard-summary"></div>
           <div id="gradbuddy-link" class="dashboard-link"></div>
+          <div class="dashboard-actions college-variant-actions" aria-label="Save this result for comparison" data-lang-aria="collegeCompareActionsAria">
+            <button type="button" id="college-save-a" class="btn btn-secondary" data-lang-text="collegeSaveVariantA" disabled>Save current as Variant A</button>
+            <button type="button" id="college-save-b" class="btn btn-secondary" data-lang-text="collegeSaveVariantB" disabled>Save current as Variant B</button>
+          </div>
           <details class="dashboard-technical-details disclosure" id="gradbuddy-details">
             <summary data-lang-text="additionalDetails">Additional details</summary>
             <div id="gradbuddy-details-content" class="disclosure-body college-detail-groups"></div>
           </details>
         </div>
+        <section id="college-compare" class="dashboard-result college-compare" aria-labelledby="college-compare-title" hidden>
+          <h3 id="college-compare-title" data-lang-text="collegeCompareTitle">Compare two US college plans</h3>
+          <p data-lang-text="collegeCompareIntro">Save the current result as Variant A, then change the form and save another result as Variant B.</p>
+          <div class="dashboard-actions">
+            <button type="button" id="college-clear-compare" class="btn btn-secondary" data-lang-text="collegeClearComparison">Clear comparison</button>
+          </div>
+          <p id="college-compare-status" class="dashboard-status" aria-live="polite"></p>
+          <div id="college-compare-content" class="college-compare-content"></div>
+        </section>
       </section>
     </main>
 

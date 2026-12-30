@@ -366,6 +366,95 @@ test('college result shows readable localized details instead of raw JSON', asyn
   await expect(page.locator('#gradbuddy-details-content')).toContainText('Bachelor’s degree');
 });
 
+test('college plans can be saved and compared in EN and PL', async ({ page }) => {
+  const makeResponse = (name, id, borrowed, monthly, total, contribution) => ({
+    ok: true,
+    context: {
+      college_id: id,
+      college_name: name,
+      degree_type: 'bachelors',
+      state: 'MN',
+      major_family: { name: 'Economics' },
+    },
+    person: {
+      major: 'Economics',
+      degree_type: 'bachelors',
+      state: 'MN',
+      parent_contribution: contribution,
+    },
+    defaults: {
+      college: { id, name },
+      costs: { total: 50000 },
+      aid: {},
+      salary: {},
+    },
+    outcome: { kind: 'plan' },
+    result: {
+      total_borrowed: borrowed,
+      total_cost: total,
+      minimum_feasible_budget: 1000,
+      success: true,
+    },
+    headline: { monthly_payment: monthly },
+    link: { url: `https://example.com/plans/${id}` },
+    explanation: { title: 'Plan ready', lead: 'A synthetic plan.', details: [] },
+  });
+  const responses = {
+    174066: makeResponse('University of Minnesota-Twin Cities', '174066', 10000, 1000, 20000, 2500),
+    173045: makeResponse('Augsburg University', '173045', 20000, 2000, 40000, 5000),
+  };
+  let calls = 0;
+  await page.route('**/api/gradbuddy-plan', async (route) => {
+    calls += 1;
+    const body = route.request().postDataJSON();
+    const response = responses[String(body.person.college)] || responses[174066];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#tab-college').click();
+  await page.locator('#gradbuddy-form button[type="submit"]').click();
+  await expect(page.locator('#gradbuddy-result')).toBeVisible();
+  await expect(page.locator('#college-save-a')).toBeEnabled();
+  await page.locator('#college-save-a').click();
+  await expect(page.locator('#college-compare')).toBeVisible();
+  await expect(page.locator('#college-compare-content')).toContainText('Save both results');
+
+  await page.locator('#gb-college').fill('173045');
+  await page.locator('#gb-major').fill('Computer Science');
+  await page.locator('#gb-parent-contribution').fill('5000');
+  await expect(page.locator('#gradbuddy-result')).toBeHidden();
+  await expect(page.locator('#college-save-b')).toBeDisabled();
+  await page.locator('#gradbuddy-form button[type="submit"]').click();
+  await expect(page.locator('#gradbuddy-result')).toBeVisible();
+  await page.locator('#college-save-b').click();
+
+  await expect(page.locator('.college-compare-table')).toBeVisible();
+  await expect(page.locator('#college-compare-content')).toContainText('Variant A');
+  await expect(page.locator('#college-compare-content')).toContainText('Variant B');
+  await expect(page.locator('#college-compare-content')).toContainText('University of Minnesota-Twin Cities');
+  await expect(page.locator('#college-compare-content')).toContainText('Augsburg University');
+  await expect(page.locator('#college-compare-content')).toContainText('$10,000.00');
+  await expect(page.locator('#college-compare-content')).toContainText('$20,000.00');
+  await expect(page.locator('#college-compare-content')).toContainText('$2,500.00');
+  await expect(page.locator('#college-compare-content')).toContainText('$5,000.00');
+  await expect(page.locator('#college-compare-content')).not.toContainText('"borrowing_strategy"');
+  expect(calls).toBe(2);
+
+  await page.locator('button[data-lang="pl"]').click();
+  await expect(page.locator('#college-compare-title')).toHaveText('Porównaj dwa plany studiów w USA');
+  await expect(page.locator('#college-compare-content')).toContainText('Wariant A');
+  await expect(page.locator('#college-compare-content')).toContainText('Uczelnia');
+  await expect(page.locator('#college-compare-content')).toContainText('Kwota pożyczki / potrzebna');
+
+  await page.locator('#college-clear-compare').click();
+  await expect(page.locator('#college-compare')).toBeHidden();
+});
+
 test('manual text recovery works when search providers return challenges', async ({ page }) => {
   let searchCalls = 0;
   let fetchCalls = 0;

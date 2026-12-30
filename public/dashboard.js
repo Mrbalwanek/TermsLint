@@ -428,6 +428,8 @@ let scholarshipSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null
 let currentScholarshipResult = null;
 let currentScholarshipErrors = null;
 let currentGradbuddyData = null;
+let currentGradbuddyRequest = null;
+const collegeVariants = { A: null, B: null };
 
 const publicUrlForm = byId('public-url-form');
 const publicUrlStatus = byId('public-url-status');
@@ -861,6 +863,12 @@ const gradbuddyForm = byId('gradbuddy-form');
 const gradbuddyStatus = byId('gradbuddy-status');
 const gradbuddyResult = byId('gradbuddy-result');
 const collegePreset = byId('gb-college-preset');
+const collegeCompareSection = byId('college-compare');
+const collegeCompareContent = byId('college-compare-content');
+const collegeCompareStatus = byId('college-compare-status');
+const collegeSaveA = byId('college-save-a');
+const collegeSaveB = byId('college-save-b');
+const collegeClearCompare = byId('college-clear-compare');
 
 const COLLEGE_SAMPLES = {
   economics: {
@@ -907,7 +915,9 @@ document.querySelectorAll('[data-college-sample]').forEach((button) => {
       byId(id).value = value;
     }
     currentGradbuddyData = null;
+    currentGradbuddyRequest = null;
     gradbuddyResult.hidden = true;
+    updateCollegeVariantButtons();
     setStatus(gradbuddyStatus, tr('demoDataLoaded'));
     byId('gb-major').focus();
   });
@@ -940,6 +950,192 @@ function collegeLocalizedValue(value, keys) {
   const key = keys[String(value)];
   return key ? tr(key) : String(value);
 }
+
+function collegeMoney(value) {
+  if (!Number.isFinite(value)) return null;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function collegeHasNoPlan(data) {
+  return data.outcome?.kind === 'no-plan' || data.result?.success === false;
+}
+
+function collegeComparisonRows(variant) {
+  const data = variant.data;
+  const requestPerson = variant.request?.person || {};
+  const context = data.context || {};
+  const defaults = data.defaults || {};
+  const person = data.person || {};
+  const result = data.result || {};
+  const outcome = data.outcome || {};
+  const lowest = data.lowest_fixed_payment || {};
+  const noPlan = collegeHasNoPlan(data);
+  const degree = collegeLocalizedValue(
+    collegeFirst(context.degree_type, person.degree_type, requestPerson.degree_type),
+    COLLEGE_DEGREE_KEYS,
+  );
+  const borrowed = noPlan
+    ? outcome.borrowed_if_funded?.borrowed
+    : collegeFirst(result.total_borrowed, outcome.borrowed_if_funded?.borrowed);
+  const monthlyPayment = noPlan
+    ? collegeFirst(
+      result.minimum_monthly_payment,
+      data.minimum?.minimum_monthly_payment,
+      data.headline?.monthly_payment,
+      lowest.monthly_payment,
+    )
+    : collegeFirst(data.headline?.monthly_payment, result.minimum_monthly_payment);
+  const minimumBudget = collegeFirst(
+    result.minimum_feasible_budget,
+    outcome.minimum_feasible_budget,
+    data.minimum?.minimum_feasible_budget,
+  );
+  const totalRepayment = noPlan
+    ? lowest.result?.total_cost
+    : collegeFirst(lowest.result?.total_cost, result.total_cost);
+
+  return [
+    {
+      labelKey: 'collegeNameLabel',
+      value: collegeFirst(
+        context.college_name,
+        defaults.college?.name,
+        requestPerson.college ? `ID ${requestPerson.college}` : null,
+      ),
+    },
+    {
+      labelKey: 'majorLabel',
+      value: collegeFirst(context.major_family?.name, person.major, requestPerson.major),
+    },
+    { labelKey: 'degreeTypeLabel', value: degree },
+    {
+      labelKey: 'stateLabel',
+      value: collegeFirst(context.state, person.state, requestPerson.state),
+    },
+    {
+      labelKey: 'familyIncomeLabel',
+      value: collegeMoney(collegeFirst(requestPerson.family_income, person.family_income)),
+    },
+    {
+      labelKey: 'parentContributionLabel',
+      value: collegeMoney(collegeFirst(requestPerson.parent_contribution, person.parent_contribution)),
+    },
+    {
+      labelKey: 'collegeOutcomeLabel',
+      value: noPlan
+        ? tr(COLLEGE_REASON_KEYS[outcome.reason] || 'collegeOutcomeNoPlan')
+        : tr('collegeOutcomePlan'),
+    },
+    { labelKey: 'collegeCompareBorrowedLabel', value: collegeMoney(borrowed) },
+    { labelKey: 'collegeComparePaymentLabel', value: collegeMoney(monthlyPayment) },
+    { labelKey: 'collegeMinimumBudgetLabel', value: collegeMoney(minimumBudget) },
+    { labelKey: 'collegeTotalRepaymentLabel', value: collegeMoney(totalRepayment) },
+    {
+      labelKey: 'collegeCompareOfficialLink',
+      value: data.link?.url,
+      link: true,
+    },
+  ];
+}
+
+function updateCollegeVariantButtons() {
+  const disabled = !currentGradbuddyData || !currentGradbuddyRequest;
+  collegeSaveA.disabled = disabled;
+  collegeSaveB.disabled = disabled;
+}
+
+function renderCollegeComparison() {
+  clear(collegeCompareContent);
+  const hasA = Boolean(collegeVariants.A);
+  const hasB = Boolean(collegeVariants.B);
+  collegeCompareSection.hidden = !hasA && !hasB;
+  if (!hasA && !hasB) return;
+
+  if (!hasA || !hasB) {
+    collegeCompareContent.appendChild(make('p', null, tr('collegeCompareNeedBoth')));
+    return;
+  }
+
+  const rowsA = collegeComparisonRows(collegeVariants.A);
+  const rowsB = collegeComparisonRows(collegeVariants.B);
+  const table = make('table', 'kv-table college-compare-table');
+  table.appendChild(make('caption', 'sr-only', tr('collegeCompareTitle')));
+  const thead = make('thead');
+  const headerRow = make('tr');
+  for (const [label, scope] of [
+    [tr('collegeCompareMetric'), 'col'],
+    [tr('collegeVariantA'), 'col'],
+    [tr('collegeVariantB'), 'col'],
+  ]) {
+    const header = makeRaw('th', null, label);
+    header.scope = scope;
+    headerRow.appendChild(header);
+  }
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+  const tbody = make('tbody');
+  rowsA.forEach((row, index) => {
+    const tableRow = make('tr');
+    const label = makeRaw('th', null, tr(row.labelKey));
+    label.scope = 'row';
+    tableRow.appendChild(label);
+    for (const comparisonRow of [row, rowsB[index]]) {
+      const cell = makeRaw('td');
+      if (comparisonRow.link) {
+        const link = makeHttpsLink(comparisonRow.value, tr('openUsCollegePlan'));
+        cell.appendChild(link || makeRaw('span', null, tr('noSafeHttpsLink')));
+      } else {
+        cell.textContent = comparisonRow.value === undefined
+          || comparisonRow.value === null
+          || comparisonRow.value === ''
+          ? '—'
+          : String(comparisonRow.value);
+      }
+      tableRow.appendChild(cell);
+    }
+    tbody.appendChild(tableRow);
+  });
+  table.appendChild(tbody);
+  const scroll = make('div', 'college-compare-scroll');
+  scroll.appendChild(table);
+  collegeCompareContent.appendChild(scroll);
+  collegeCompareContent.appendChild(make('p', 'college-compare-note', tr('collegeCompareNote')));
+}
+
+function saveCollegeVariant(slot) {
+  if (!currentGradbuddyData || !currentGradbuddyRequest) return;
+  collegeVariants[slot] = {
+    data: currentGradbuddyData,
+    request: currentGradbuddyRequest,
+  };
+  renderCollegeComparison();
+  setStatus(collegeCompareStatus, tr('collegeVariantSaved', { variant: slot }), 'success');
+}
+
+collegeSaveA.addEventListener('click', () => saveCollegeVariant('A'));
+collegeSaveB.addEventListener('click', () => saveCollegeVariant('B'));
+collegeClearCompare.addEventListener('click', () => {
+  collegeVariants.A = null;
+  collegeVariants.B = null;
+  renderCollegeComparison();
+  setStatus(collegeCompareStatus, '');
+});
+
+function invalidateCurrentGradbuddyResult() {
+  if (!currentGradbuddyData && !currentGradbuddyRequest) return;
+  currentGradbuddyData = null;
+  currentGradbuddyRequest = null;
+  gradbuddyResult.hidden = true;
+  updateCollegeVariantButtons();
+  setStatus(gradbuddyStatus, tr('collegeFormChanged'));
+}
+
+gradbuddyForm.addEventListener('input', invalidateCurrentGradbuddyResult);
+gradbuddyForm.addEventListener('change', invalidateCurrentGradbuddyResult);
 
 function appendCollegeDetailGroup(container, titleKey, rows) {
   const visibleRows = rows.filter(([, value]) => value !== undefined && value !== null && value !== '');
@@ -1150,6 +1346,7 @@ function renderGradbuddy(data) {
 
   renderGradbuddyDetails(data);
   gradbuddyResult.hidden = false;
+  updateCollegeVariantButtons();
 }
 
 gradbuddyForm.addEventListener('submit', async (event) => {
@@ -1157,7 +1354,9 @@ gradbuddyForm.addEventListener('submit', async (event) => {
   const submit = gradbuddyForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   currentGradbuddyData = null;
+  currentGradbuddyRequest = null;
   gradbuddyResult.hidden = true;
+  updateCollegeVariantButtons();
   setStatus(gradbuddyStatus, tr('contactingGradbuddy'));
 
   try {
@@ -1195,6 +1394,7 @@ gradbuddyForm.addEventListener('submit', async (event) => {
       const fallback = tr('gradbuddyRequestError', { status: response.status });
       throw new Error(asText(data?.error, fallback));
     }
+    currentGradbuddyRequest = payload;
     renderGradbuddy(data);
     const noPlan = data.outcome?.kind === 'no-plan' || data.result?.success === false;
     setStatus(
@@ -1203,7 +1403,10 @@ gradbuddyForm.addEventListener('submit', async (event) => {
       'success',
     );
   } catch (error) {
+    currentGradbuddyData = null;
+    currentGradbuddyRequest = null;
     gradbuddyResult.hidden = true;
+    updateCollegeVariantButtons();
     setStatus(gradbuddyStatus, error.message || tr('couldNotFetchGradbuddy'), 'error');
   } finally {
     submit.disabled = false;
@@ -1249,6 +1452,8 @@ document.addEventListener('termslint:language', () => {
     renderScholarshipErrors(currentScholarshipErrors, false);
   }
   if (currentGradbuddyData) renderGradbuddy(currentGradbuddyData);
+  renderCollegeComparison();
+  updateCollegeVariantButtons();
 
   // Reuse the original message so a second language switch remains lossless.
   for (const status of document.querySelectorAll('.dashboard-status')) {
