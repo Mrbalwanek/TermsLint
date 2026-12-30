@@ -114,6 +114,13 @@
           <button type="button" class="interaction-filter" data-lang="en" aria-pressed="true">EN</button>
           <button type="button" class="interaction-filter" data-lang="pl" aria-pressed="false">PL</button>
         </div>
+        <div id="zoom-controls" class="zoom-controls" role="group" aria-label="Page zoom">
+          <button type="button" id="zoom-out" class="zoom-button" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" id="zoom-reset" class="zoom-button zoom-reset" aria-label="Reset zoom to 100%" title="Reset zoom to 100%">
+            <span id="zoom-value" aria-live="polite">100%</span>
+          </button>
+          <button type="button" id="zoom-in" class="zoom-button" aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
       </div>
     </header>
 
@@ -735,5 +742,6 @@
     <script type="module" src="./app.js"></script>
     <script type="module" src="./interactions.js"></script>
     <script type="module" src="./dashboard.js"></script>
+    <script type="module" src="./zoom.js"></script>
   </body>
 </html>

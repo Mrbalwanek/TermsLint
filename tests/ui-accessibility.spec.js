@@ -102,6 +102,35 @@ test('tabs, source radios, language switch, help popup, and custom months work b
   await expect(customMonths).toBeDisabled();
 });
 
+test('page zoom controls work, persist, and stay within narrow viewports', async ({ page }) => {
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await expect(page.locator('#zoom-value')).toHaveText('100%');
+
+  await page.locator('#zoom-in').click();
+  await expect(page.locator('#zoom-value')).toHaveText('110%');
+  await expect(page.locator('body')).toHaveAttribute('data-zoom', '1.1');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('#zoom-value')).toHaveText('110%');
+  await page.locator('#zoom-reset').click();
+  await expect(page.locator('#zoom-value')).toHaveText('100%');
+
+  await page.locator('button[data-lang="pl"]').click();
+  await expect(page.locator('#zoom-controls')).toHaveAttribute('aria-label', 'Powiększenie strony');
+  await page.locator('#zoom-in').click();
+
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+    }));
+    expect(dimensions.scrollWidth, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(
+      dimensions.viewportWidth,
+    );
+  }
+});
+
 test('decision-board keyboard moves preserve focus', async ({ page }) => {
   await openOfferReport(page);
 
