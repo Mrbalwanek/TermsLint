@@ -19,8 +19,7 @@
   text-align: left;
 }
 
-.module-tab:hover,
-.module-tab:focus-visible {
+.module-tab:hover {
   border-color: var(--accent);
   color: var(--ink);
 }
@@ -569,11 +568,6 @@
   box-shadow: inset 0 0 0 3px var(--sheet);
 }
 
-.source-option input:focus-visible {
-  outline: 2px solid var(--accent-dark);
-  outline-offset: 3px;
-}
-
 .source-option-number {
   display: inline-grid;
   place-items: center;
@@ -937,8 +931,8 @@ body.has-dashboard .dashboard-panel {
   opacity: 0;
 }
 
-.source-option.source-step:focus-within {
-  outline: 2px solid var(--accent-dark);
+.source-option.source-step:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
