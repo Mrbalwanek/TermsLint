@@ -14,21 +14,22 @@ import { generateEmployerMessage } from './messageTemplates.js';
 import { compareOffers, createOfferStorage } from './compareStore.js';
 import { setSourceMethod } from './sourcePicker.js';
 
+// Keep the demo marker in the pasted text so synthetic data stays identifiable.
 const SAMPLES = {
   rate2026: {
-    text: 'Umowa zlecenie, stawka 31,40 zł brutto/h, 10 godzin tygodniowo.',
+    text: 'DEMO — Umowa zlecenie, stawka 31,40 zł brutto/h, 10 godzin tygodniowo.',
     workDate: '2026-12-20',
   },
   range: {
-    text: 'Umowa zlecenie, wynagrodzenie 30–35 zł brutto/h, praca w weekendy.',
+    text: 'DEMO — Umowa zlecenie, wynagrodzenie 30–35 zł brutto/h, praca w weekendy.',
     workDate: '2027-01-05',
   },
   minor: {
-    text: 'Umowa zlecenie, 35 zł/h, nocne zmiany od 22:00, wymagane 18+, bezpłatny dzień próbny.',
+    text: 'DEMO — Umowa zlecenie, 35 zł/h, nocne zmiany od 22:00, wymagane 18+, bezpłatny dzień próbny.',
     workDate: '2027-01-05',
   },
   vague: {
-    text: 'Szukam osoby do pomocy na weekend, napisz po szczegóły.',
+    text: 'DEMO — Szukam osoby do pomocy na weekend, napisz po szczegóły.',
     workDate: '2027-01-05',
   },
 };

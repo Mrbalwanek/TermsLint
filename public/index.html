@@ -286,16 +286,23 @@
             >
               <h3 id="offer-text-title" data-lang-text="sourceTextTitle">Paste text manually</h3>
               <p data-lang-text="offerTextHint">Paste the offer content directly below.</p>
-              <div class="demo-examples">
-                <p class="field-hint" data-lang-text="samplesLabel">Synthetic test examples:</p>
-                <div class="dashboard-actions">
-                  <button type="button" class="btn btn-secondary" data-sample="rate2026" data-lang-text="sampleRate2026">2026 rate</button>
-                  <button type="button" class="btn btn-secondary" data-sample="range" data-lang-text="sampleRange">Rate range / review</button>
-                  <button type="button" class="btn btn-secondary" data-sample="minor" data-lang-text="sampleMinor">Minor / review</button>
-                  <button type="button" class="btn btn-secondary" data-sample="vague" data-lang-text="sampleVague">Incomplete / unknown</button>
+              <details
+                class="demo-examples disclosure"
+                id="offer-demo-examples"
+                data-demo-examples="offer"
+              >
+                <summary data-lang-text="demoExamplesSummary">DEMO — test data (examples)</summary>
+                <div class="disclosure-body">
+                  <p class="field-hint" data-lang-text="demoOfferNote">Synthetic demo data only — not a real job offer or legal advice.</p>
+                  <div class="dashboard-actions">
+                    <button type="button" class="btn btn-secondary" data-sample="rate2026" data-lang-text="sampleRate2026">2026 rate</button>
+                    <button type="button" class="btn btn-secondary" data-sample="range" data-lang-text="sampleRange">Rate range / review</button>
+                    <button type="button" class="btn btn-secondary" data-sample="minor" data-lang-text="sampleMinor">Minor / review</button>
+                    <button type="button" class="btn btn-secondary" data-sample="vague" data-lang-text="sampleVague">Incomplete / unknown</button>
+                  </div>
+                  <p class="field-hint" data-lang-text="samplesHint">These examples include incomplete and ambiguous cases. Unknown values are not guessed; the report is decision support, not legal verification.</p>
                 </div>
-                <p class="field-hint" data-lang-text="samplesHint">These examples include incomplete and ambiguous cases. Unknown values are not guessed; the report is decision support, not legal verification.</p>
-              </div>
+              </details>
               <div class="field">
                 <label class="field-label" for="rawText" data-lang-text="rawTextLabel">Job offer text (Polish or English)</label>
                 <textarea
@@ -637,6 +644,21 @@
           >
             <h3 id="scholarship-text-title" data-lang-text="sourceTextTitle">Paste text manually</h3>
             <p data-lang-text="scholarshipTextHint">Paste the scholarship content directly below.</p>
+            <details
+              class="demo-examples disclosure"
+              id="scholarship-demo-examples"
+              data-demo-examples="scholarships"
+            >
+              <summary data-lang-text="demoExamplesSummary">DEMO — test data (examples)</summary>
+              <div class="disclosure-body">
+                <p class="field-hint" data-lang-text="demoScholarshipNote">Synthetic demo data only — not real scholarship regulations or an eligibility guarantee.</p>
+                <div class="dashboard-actions">
+                  <button type="button" class="btn btn-secondary" data-scholarship-sample="complete" data-lang-text="sampleScholarshipComplete">Complete / clean demo</button>
+                  <button type="button" class="btn btn-secondary" data-scholarship-sample="incomplete" data-lang-text="sampleScholarshipIncomplete">Incomplete / unknown demo</button>
+                  <button type="button" class="btn btn-secondary" data-scholarship-sample="gpaBelow" data-lang-text="sampleScholarshipGpa">GPA below requirement demo</button>
+                </div>
+              </div>
+            </details>
             <label for="scholarship-text" data-lang-text="scholarshipTextLabel">Scholarship text</label>
             <textarea id="scholarship-text" rows="10" placeholder="Paste the scholarship regulations or announcement here..." data-lang-placeholder="scholarshipTextPlaceholder"></textarea>
           </section>
@@ -697,6 +719,20 @@
           <p data-lang-text="collegeChoose">Choose an example university or enter your own details.</p>
         </div>
         <form id="gradbuddy-form" class="dashboard-form">
+          <details
+            class="demo-examples disclosure"
+            id="college-demo-examples"
+            data-demo-examples="college"
+          >
+            <summary data-lang-text="demoExamplesSummary">DEMO — test data (examples)</summary>
+            <div class="disclosure-body">
+              <p class="field-hint" data-lang-text="demoCollegeNote">Synthetic demo form values only. GradBuddy is contacted only when you submit the form.</p>
+              <div class="dashboard-actions">
+                <button type="button" class="btn btn-secondary" data-college-sample="economics" data-lang-text="sampleCollegeEconomics">Economics / MN demo</button>
+                <button type="button" class="btn btn-secondary" data-college-sample="computerScience" data-lang-text="sampleCollegeComputerScience">Computer Science / MN demo</button>
+              </div>
+            </div>
+          </details>
           <div class="dashboard-grid">
             <label for="gb-college-preset" class="dashboard-field-wide"><span data-lang-text="exampleUniversities">Example universities</span>
               <select id="gb-college-preset">

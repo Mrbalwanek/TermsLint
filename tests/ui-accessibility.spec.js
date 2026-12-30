@@ -36,6 +36,13 @@ async function openOfferReport(page) {
   await expect(page.locator('.board-card[data-card-id="flag-0"]')).toBeVisible();
 }
 
+async function openDemoExamples(page, module) {
+  const details = page.locator(`details[data-demo-examples="${module}"]`);
+  if ((await details.getAttribute('open')) === null) {
+    await details.locator('summary').click();
+  }
+}
+
 test('axe scans pass in EN and PL for every module', async ({ page }) => {
   await page.goto('/public/index.html', { waitUntil: 'networkidle' });
   await page.addScriptTag({ content: axeSource });
@@ -200,6 +207,8 @@ test('Polish header and help popup stay inside narrow viewports', async ({ page 
 test('synthetic examples show unknown and needs_review outcomes instead of only a clean report', async ({ page }) => {
   await page.goto('/public/index.html', { waitUntil: 'networkidle' });
   await page.locator('label[for="offer-source-text"]').click();
+  await expect(page.locator('[data-sample="vague"]')).toBeHidden();
+  await openDemoExamples(page, 'offer');
 
   await page.locator('[data-sample="vague"]').click();
   await page.locator('#ageYears').fill('20');
@@ -219,6 +228,53 @@ test('synthetic examples show unknown and needs_review outcomes instead of only 
   await page.locator('#offer-form button[type="submit"]').click();
   await expect(page.locator('.status-banner--needs_review')).toBeVisible();
   await expect(page.locator('#results')).toContainText('Pay range crosses hourly minimum');
+});
+
+test('scholarship demo examples are collapsed and fill synthetic review cases', async ({ page }) => {
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#tab-scholarships').click();
+  await page.locator('label[for="scholarship-source-text"]').click();
+
+  await expect(page.locator('[data-scholarship-sample="complete"]')).toBeHidden();
+  await openDemoExamples(page, 'scholarships');
+
+  await page.locator('[data-scholarship-sample="complete"]').click();
+  await expect(page.locator('#scholarship-text')).toHaveValue(/^DEMO —/);
+  await page.locator('#scholarship-form button[type="submit"]').click();
+  await expect(page.locator('#scholarship-result')).toContainText('No flags found');
+
+  await page.locator('[data-scholarship-sample="incomplete"]').click();
+  await page.locator('#scholarship-form button[type="submit"]').click();
+  await expect(page.locator('#scholarship-result')).toContainText('Needs review');
+  await expect(page.locator('#scholarship-result')).toContainText('Missing application deadline');
+
+  await page.locator('[data-scholarship-sample="gpaBelow"]').click();
+  await page.locator('#scholarship-form button[type="submit"]').click();
+  await expect(page.locator('#scholarship-result')).toContainText('Issues found');
+  await expect(page.locator('#scholarship-result')).toContainText('GPA below requirement');
+});
+
+test('college demo examples fill synthetic form values without submitting', async ({ page }) => {
+  let gradbuddyCalls = 0;
+  await page.route('**/api/gradbuddy-plan', async (route) => {
+    gradbuddyCalls += 1;
+    await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#tab-college').click();
+  await expect(page.locator('[data-college-sample="economics"]')).toBeHidden();
+  await openDemoExamples(page, 'college');
+
+  await page.locator('[data-college-sample="computerScience"]').click();
+  await expect(page.locator('#gb-college')).toHaveValue('173045');
+  await expect(page.locator('#gb-major')).toHaveValue('Computer Science');
+  await expect(page.locator('#gb-degree-type')).toHaveValue('bachelors');
+  await expect(page.locator('#gb-state')).toHaveValue('MN');
+  await expect(page.locator('#gb-family-income')).toHaveValue('60000');
+  await expect(page.locator('#gb-parent-contribution')).toHaveValue('5000');
+  await expect(page.locator('#gradbuddy-status')).toContainText('Synthetic demo data loaded');
+  expect(gradbuddyCalls).toBe(0);
 });
 
 test('manual text recovery works when search providers return challenges', async ({ page }) => {

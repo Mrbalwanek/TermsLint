@@ -471,6 +471,39 @@ function loadOfferText(text, source) {
   offerText.focus();
 }
 
+const SCHOLARSHIP_SAMPLES = {
+  complete: {
+    text: 'DEMO — syntetyczne stypendium. Wnioski przyjmuje się do 2027-01-31. Tylko dla studentów studiów. Minimalna średnia/GPA: 4,0. Kwota stypendium: 500 zł miesięcznie. Wymagane dokumenty: wykaz ocen.',
+    context: {
+      todayDate: '2026-12-28',
+      ageYears: '20',
+      gpa: '4.2',
+      educationStatus: 'university_student',
+      payoutPeriod: 'none',
+    },
+  },
+  incomplete: {
+    text: 'DEMO — syntetyczne stypendium. Tylko dla studentów studiów. Szczegóły do potwierdzenia.',
+    context: {
+      todayDate: '2026-12-28',
+      ageYears: '',
+      gpa: '',
+      educationStatus: 'unknown',
+      payoutPeriod: 'none',
+    },
+  },
+  gpaBelow: {
+    text: 'DEMO — syntetyczne stypendium. Wnioski przyjmuje się do 2027-01-31. Tylko dla studentów studiów. Minimalna średnia/GPA: 4,5. Kwota stypendium: 500 zł miesięcznie.',
+    context: {
+      todayDate: '2026-12-28',
+      ageYears: '20',
+      gpa: '3.5',
+      educationStatus: 'university_student',
+      payoutPeriod: 'none',
+    },
+  },
+};
+
 function loadScholarshipText(text, source) {
   currentScholarshipResult = null;
   currentScholarshipErrors = null;
@@ -488,6 +521,26 @@ scholarshipText.addEventListener('input', () => {
   currentScholarshipResult = null;
   currentScholarshipErrors = null;
   scholarshipResult.hidden = true;
+});
+
+document.querySelectorAll('[data-scholarship-sample]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const sample = SCHOLARSHIP_SAMPLES[button.dataset.scholarshipSample];
+    if (!sample) return;
+    loadScholarshipText(sample.text, {
+      sourceMode: 'synthetic',
+      sourceUrl: null,
+      fetchedAt: null,
+    });
+    byId('scholarship-today').value = sample.context.todayDate;
+    byId('scholarship-age').value = sample.context.ageYears;
+    byId('scholarship-gpa').value = sample.context.gpa;
+    byId('scholarship-education').value = sample.context.educationStatus;
+    scholarshipPayoutPeriod.value = sample.context.payoutPeriod;
+    scholarshipCustomMonths.value = '';
+    updatePayoutPeriodField();
+    setStatus(scholarshipStatus, tr('demoDataLoaded'));
+  });
 });
 
 publicUrlForm.addEventListener('submit', async (event) => {
@@ -809,6 +862,31 @@ const gradbuddyStatus = byId('gradbuddy-status');
 const gradbuddyResult = byId('gradbuddy-result');
 const collegePreset = byId('gb-college-preset');
 
+const COLLEGE_SAMPLES = {
+  economics: {
+    preset: '174066',
+    fields: {
+      'gb-college': '174066',
+      'gb-major': 'Economics',
+      'gb-degree-type': 'bachelors',
+      'gb-state': 'MN',
+      'gb-family-income': '48000',
+      'gb-parent-contribution': '2500',
+    },
+  },
+  computerScience: {
+    preset: '173045',
+    fields: {
+      'gb-college': '173045',
+      'gb-major': 'Computer Science',
+      'gb-degree-type': 'bachelors',
+      'gb-state': 'MN',
+      'gb-family-income': '60000',
+      'gb-parent-contribution': '5000',
+    },
+  },
+};
+
 collegePreset.addEventListener('change', () => {
   if (collegePreset.value === 'custom') {
     byId('gb-college').focus();
@@ -818,6 +896,21 @@ collegePreset.addEventListener('change', () => {
 });
 byId('gb-college').addEventListener('input', () => {
   collegePreset.value = 'custom';
+});
+
+document.querySelectorAll('[data-college-sample]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const sample = COLLEGE_SAMPLES[button.dataset.collegeSample];
+    if (!sample) return;
+    collegePreset.value = sample.preset;
+    for (const [id, value] of Object.entries(sample.fields)) {
+      byId(id).value = value;
+    }
+    currentGradbuddyData = null;
+    gradbuddyResult.hidden = true;
+    setStatus(gradbuddyStatus, tr('demoDataLoaded'));
+    byId('gb-major').focus();
+  });
 });
 
 function renderGradbuddy(data) {
