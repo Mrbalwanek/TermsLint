@@ -55,8 +55,13 @@ const RELATED_LISTING_HEADINGS = new Set([
   'więcej od tego ogłoszeniodawcy',
   'podobne ogłoszenia',
   'podobne oferty',
+  'podobne oferty pracy',
+  'sprawdź podobne oferty',
+  'inne oferty tego pracodawcy',
+  'więcej ofert pracy',
   'polecane oferty',
   'similar jobs',
+  'more jobs like this',
 ]);
 
 function isRelatedListingHeading(line) {

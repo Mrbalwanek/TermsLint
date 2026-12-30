@@ -108,4 +108,4 @@ These are working references, not a legal verification. Check current official t
   - CSS files only use colors declared in `public/tokens.css`.
   - Browser flows cover three-card pagination, filtering, 220-character result descriptions, aggregator/search-list labeling, language switching, and accessibility.
 
-The full suite also covers parser, server, scholarships, and GradBuddy; current result: **123/123 Node.js tests passing** and **15/15 Playwright browser tests passing**.
+The full suite also covers parser, server, scholarships, and GradBuddy; current result: **124/124 Node.js tests passing** and **15/15 Playwright browser tests passing**.

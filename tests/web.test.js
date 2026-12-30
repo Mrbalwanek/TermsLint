@@ -34,6 +34,24 @@ test('HTML fallback and related-listing trimming preserve readable offer text', 
   assert.equal(trimRelatedListings(mainOffer).trimmed, false);
 });
 
+test('live related-listing trimming recognizes Pracuj heading variants', () => {
+  const mainOffer = 'Giganci Programowania: umowa o dzieło, 35,00–150,00 zł brutto/godz.';
+  const otherOffers = 'Umowa o pracę, 2 400 zł miesięcznie\n166 zł/h';
+  for (const heading of [
+    '## Sprawdź podobne oferty:',
+    'Podobne oferty pracy',
+    '## Inne oferty tego pracodawcy:',
+    'Więcej ofert pracy',
+    '## More jobs like this:',
+  ]) {
+    assert.deepEqual(
+      trimRelatedListings(`${mainOffer}\n${heading}\n${otherOffers}`),
+      { text: mainOffer, trimmed: true },
+      heading,
+    );
+  }
+});
+
 test('DuckDuckGo fallback unwraps redirects and pairs titles with snippets', () => {
   const html = `<!doctype html><html><body><div class="result">
     <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fjob%3Fa%3D1%26b%3D2&amp;rut=abc">Offer &amp; terms</a>
