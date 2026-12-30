@@ -450,6 +450,8 @@ test('college plans can be saved and compared in EN and PL', async ({ page }) =>
   await expect(page.locator('#college-compare-content')).toContainText('Wariant A');
   await expect(page.locator('#college-compare-content')).toContainText('Uczelnia');
   await expect(page.locator('#college-compare-content')).toContainText('Kwota pożyczki / potrzebna');
+  await expect(page.locator('.college-variant-actions-title')).toHaveText('Zapisz bieżący wynik do porównania');
+  await expect(page.locator('.college-compare-table')).toHaveCSS('font-size', '15px');
 
   await page.locator('#college-clear-compare').click();
   await expect(page.locator('#college-compare')).toBeHidden();

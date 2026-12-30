@@ -779,6 +779,7 @@ Object.assign(TRANSLATIONS.pl, {
 
 Object.assign(TRANSLATIONS.en, {
   collegeCompareActionsAria: 'Save this result for comparison',
+  collegeCompareActionsTitle: 'Save the current result for comparison',
   collegeSaveVariantA: 'Save current as Variant A',
   collegeSaveVariantB: 'Save current as Variant B',
   collegeCompareTitle: 'Compare two US college plans',
@@ -798,6 +799,7 @@ Object.assign(TRANSLATIONS.en, {
 
 Object.assign(TRANSLATIONS.pl, {
   collegeCompareActionsAria: 'Zapisz ten wynik do porównania',
+  collegeCompareActionsTitle: 'Zapisz bieżący wynik do porównania',
   collegeSaveVariantA: 'Zapisz bieżący jako wariant A',
   collegeSaveVariantB: 'Zapisz bieżący jako wariant B',
   collegeCompareTitle: 'Porównaj dwa plany studiów w USA',
