@@ -156,6 +156,53 @@ test('Pracuj API filters loosely related cards before returning offers', async (
   });
 });
 
+test('Pracuj API filters candidates before limiting and returns unique relevant offers', async () => {
+  const irrelevantCards = Array.from({ length: 5 }, (_, index) => `
+    <div data-test="default-offer">
+      <a data-test="link-offer-title" href="https://www.pracuj.pl/praca/telefoniczny-doradca-${index}-oferta,oferta,${index}">Telefoniczny doradca ${index}</a>
+      <div data-test="offer-additional-info-1">Umowa o pracę, Umowa zlecenie</div>
+    </div>`);
+  const relevantCards = Array.from({ length: 25 }, (_, index) => {
+    const id = index + 1;
+    return `
+    <div data-test="default-offer">
+      <a data-test="link-offer-title" href="https://www.pracuj.pl/praca/student-zlecenie-${id}-oferta,oferta,${id}">Student zlecenie ${id}</a>
+      <div data-test="offer-additional-info-1">Umowa zlecenie dla studenta</div>
+    </div>`;
+  });
+  const cards = [
+    ...irrelevantCards,
+    relevantCards[0],
+    relevantCards[0],
+    ...relevantCards.slice(1),
+  ];
+  const html = `<!doctype html><html><body><div data-test="section-offers">
+    ${cards.join('')}
+  </div></body></html>`;
+
+  await withServer({
+    apiKey: '',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      text: async () => html,
+    }),
+  }, async (baseUrl) => {
+    const res = await postSearch(baseUrl, {
+      query: 'umowa zlecenie student',
+      mode: 'offers',
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.results.length, 15);
+    assert.equal(new Set(data.results.map((result) => result.url)).size, 15);
+    assert.ok(data.results.every((result) => (
+      result.title.startsWith('Student zlecenie ')
+      && result.url.includes('student-zlecenie-')
+    )));
+  });
+});
+
 test('DuckDuckGo and Pracuj API timeouts return safe 504 responses', async () => {
   await withServer({
     apiKey: '',

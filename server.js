@@ -28,6 +28,8 @@ const PUBLIC_SEARCH_URL = 'https://html.duckduckgo.com/html/';
 const PRACUJ_SEARCH_BASE_URL = 'https://www.pracuj.pl/praca/';
 const SEARCH_QUERY_MAX_CHARS = 500;
 const SEARCH_RESULT_LIMIT = 5;
+const PRACUJ_OFFERS_CANDIDATE_LIMIT = 20;
+const PRACUJ_OFFERS_RESULT_LIMIT = 15;
 const MAX_SEARCH_RESPONSE_BYTES = 250_000;
 const MAX_JOB_SEARCH_RESPONSE_BYTES = 1_000_000;
 const MAX_FIRECRAWL_PAYLOAD_BYTES = MAX_MARKDOWN_BYTES * 2;
@@ -533,9 +535,12 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
   if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
   const items = parsePracujJobOffers(html);
   if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
-  // Filter before applying the result limit so a relevant card later in the
-  // provider response is not hidden by irrelevant cards at the top.
-  return normalizeSearchResultItems(filterRelevantSearchResults(items, query));
+  // Normalize and deduplicate a bounded candidate set before filtering. The
+  // final response has a separate limit so irrelevant cards at the top do not
+  // hide relevant cards later in the provider response.
+  const candidates = normalizeSearchResultItems(items, PRACUJ_OFFERS_CANDIDATE_LIMIT);
+  return filterRelevantSearchResults(candidates, query)
+    .slice(0, PRACUJ_OFFERS_RESULT_LIMIT);
 }
 
 function responseHeader(response, name) {

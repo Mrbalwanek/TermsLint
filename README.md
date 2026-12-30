@@ -57,7 +57,7 @@ Copy-Item .env.example .env
 
 The example file contains a blank `FIRECRAWL_API_KEY` and `PORT=3000`.
 
-Firecrawl is optional. If you add a key, general `web`/`job`/`scholarship` searches use Firecrawl `/v2/search`, and URL fetching uses `/v2/scrape`. Without a key, general search uses the public DuckDuckGo HTML endpoint and fetching uses the server’s direct public-page reader. Pracuj.pl Job Offers search (`offers`) works with or without Firecrawl. GradBuddy is a separate external service used only by the US College Plan module.
+Firecrawl is optional. If you add a key, general `web`/`job`/`scholarship` searches use Firecrawl `/v2/search`, and URL fetching uses `/v2/scrape`. Without a key, general search uses the public DuckDuckGo HTML endpoint and fetching uses the server’s direct public-page reader. Pracuj.pl Job Offers search (`offers`) parses Pracuj.pl directly and does not call Firecrawl. GradBuddy is a separate external service used only by the US College Plan module.
 
 ### Test and start
 
@@ -128,7 +128,7 @@ The server exposes JSON endpoints under `/api` and serves static files from `pub
 | `job` | Searches a general job index with a short `oferta pracy` query and labels results as `likely_listing` or `article_or_info`. |
 | `scholarship` | Searches a general scholarship index with the same labels; PDF and `/aktualnosci/` results are preserved. |
 
-Results look like `{ title, url, description, category? }`. `job` and `scholarship` can return up to 20 normalized results; `offers` and `web` use the smaller default limit of 5. In the browser, Job Offers uses `offers` first and `job` only as a fallback.
+Results look like `{ title, url, description, category? }`. `job` and `scholarship` can return up to 20 normalized results; `web` uses the default limit of 5. `offers` examines up to 20 Pracuj.pl candidates, filters and deduplicates them, and returns at most 15 relevant results. In the browser, Job Offers uses `offers` first and `job` only as a fallback.
 
 For example:
 
@@ -179,9 +179,9 @@ npm test
 
 Tests use `node --test`, injected fetch/DNS mocks, and local HTTP servers. You do not need a real Firecrawl key or credits.
 
-Current version: **119/119 tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, GradBuddy, server/SSRF protections, search classification/filtering, and UI token checks.
+Current version: **120/120 tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, GradBuddy, server/SSRF protections, search classification/filtering, and UI token checks.
 
-Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, a real Pracuj.pl offers probe returned HTTP 200 with five canonical offer URLs.
+Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, a real Pracuj.pl offers probe returned HTTP 200; provider result counts can vary.
 
 ## AI disclosure
 
