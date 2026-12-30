@@ -509,27 +509,74 @@ test('manual text recovery works when search providers return challenges', async
   expect(fetchCalls).toBe(0);
 });
 
-test('link fetch challenge also keeps manual text recovery available', async ({ page }) => {
+test('live fetch trimming notice and provider recovery remain available', async ({ page }) => {
+  let failFetch = false;
   await page.route('**/api/fetch-url', async (route) => {
+    if (failFetch) {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: false,
+          errorCode: 'SEARCH_PROVIDER_CHALLENGE',
+          error: 'The search provider is showing a verification challenge. Try again later or paste the text manually.',
+        }),
+      });
+      return;
+    }
     await route.fulfill({
-      status: 503,
+      status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        ok: false,
-        errorCode: 'SEARCH_PROVIDER_CHALLENGE',
-        error: 'The search provider is showing a verification challenge. Try again later or paste the text manually.',
+        ok: true,
+        sourceMode: 'live',
+        sourceUrl: 'https://example.com/offer',
+        fetchedAt: '2026-12-26T12:00:00.000Z',
+        rawText: 'Umowa zlecenie, 35 zł brutto/h\n### Więcej od tego ogłoszeniodawcy\nUmowa o pracę, 4 000 zł miesięcznie',
       }),
     });
   });
 
+  // A live fetch keeps the original text visible and explains the analysis-only trim.
   await page.goto('/public/index.html', { waitUntil: 'networkidle' });
   await page.locator('label[for="offer-source-link"]').click();
   await page.locator('#public-url').fill('https://example.com/offer');
   await page.locator('#public-url-form button[type="submit"]').click();
+  await expect(page.locator('#public-url-result')).toBeVisible();
+  await page.locator('#use-offer-text').click();
+  await expect(page.locator('#source-trim-note')).toBeVisible();
+  await expect(page.locator('#source-trim-note')).toContainText('Related listings omitted');
+  expect(await page.locator('#rawText').inputValue()).toContain('Więcej od tego ogłoszeniodawcy');
 
+  // Editing makes the text manually owned again, so the note and live trim go away.
+  await page.locator('#rawText').fill('Umowa zlecenie, 35 zł brutto/h');
+  await expect(page.locator('#source-trim-note')).toBeHidden();
+
+  // The existing challenge recovery path remains available.
+  failFetch = true;
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('label[for="offer-source-link"]').click();
+  await page.locator('#public-url').fill('https://example.com/offer');
+  await page.locator('#public-url-form button[type="submit"]').click();
   const recovery = page.locator('#public-url-recovery .dashboard-fetch-error');
   await expect(recovery).toBeVisible();
   await recovery.locator('button').click();
   await expect(page.locator('#offer-source-text')).toBeChecked();
   await expect(page.locator('#rawText')).toBeVisible();
+
+  // An empty server-side fallback is authoritative and is not repeated in the browser.
+  let searchCalls = 0;
+  await page.route('**/api/search-web', async (route) => {
+    searchCalls += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results: [], fallbackUsed: true, fallbackMode: 'job' }),
+    });
+  });
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#offer-search-query').fill('student');
+  await page.locator('#offer-search-form button[type="submit"]').click();
+  await expect(page.locator('#offer-search-results')).toContainText('No job offers found');
+  expect(searchCalls).toBe(1);
 });

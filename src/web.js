@@ -51,6 +51,42 @@ export function htmlToText(html) {
   return text;
 }
 
+const RELATED_LISTING_HEADINGS = new Set([
+  'więcej od tego ogłoszeniodawcy',
+  'podobne ogłoszenia',
+  'podobne oferty',
+  'polecane oferty',
+  'similar jobs',
+]);
+
+function isRelatedListingHeading(line) {
+  const normalized = line
+    .trim()
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/\s+#+$/, '')
+    .trim()
+    .replace(/^\*\*(.*?)\*\*$/, '$1')
+    .trim()
+    .replace(/:$/, '')
+    .toLocaleLowerCase('pl');
+  return RELATED_LISTING_HEADINGS.has(normalized);
+}
+
+// Related listings on marketplaces often contain different salaries and contract
+// types. Remove only a complete heading at the start of a line; never cut a
+// sentence that merely mentions one of these phrases. The caller decides whether
+// this live-text cleanup is appropriate (for example, not for pasted text).
+export function trimRelatedListings(rawText) {
+  if (typeof rawText !== 'string') return { text: '', trimmed: false };
+  const lines = rawText.split('\n');
+  const headingIndex = lines.findIndex(isRelatedListingHeading);
+  if (headingIndex <= 0) return { text: rawText, trimmed: false };
+
+  const text = lines.slice(0, headingIndex).join('\n').trimEnd();
+  if (!text) return { text: rawText, trimmed: false };
+  return { text, trimmed: true };
+}
+
 function duckDuckGoTarget(rawHref) {
   const href = decodeEntities(rawHref).trim();
   if (!href) return '';

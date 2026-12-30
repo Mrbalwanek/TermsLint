@@ -120,7 +120,7 @@ test('POST /api/search-web uses the public HTML fallback without an API key', as
   assert.equal(request.options.redirect, 'error');
 });
 
-test('POST /api/search-web returns job offers in offers mode', async () => {
+test('POST /api/search-web returns direct and fallback job offers in offers mode', async () => {
   let request;
   const html = `<!doctype html><html><body>
     <div data-test="section-offers">
@@ -160,6 +160,97 @@ test('POST /api/search-web returns job offers in offers mode', async () => {
   });
   assert.equal(request.url, 'https://www.pracuj.pl/praca/student%20zlecenie;kw');
   assert.equal(request.options.redirect, 'error');
+
+  const firecrawlRequests = [];
+  await withServer({
+    apiKey: 'test-key-never-real',
+    fetchImpl: async (url, options) => {
+      firecrawlRequests.push({ url, options });
+      if (String(url).includes('pracuj.pl')) {
+        return { ok: false, status: 403, text: async () => 'blocked' };
+      }
+      if (String(url).includes('firecrawl.dev')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            success: true,
+            data: {
+              web: [{
+                title: 'Fallback offer',
+                url: 'https://example.com/job',
+                description: 'Umowa zlecenie',
+              }],
+            },
+          }),
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student zlecenie', mode: 'offers' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.fallbackUsed, true);
+    assert.equal(data.fallbackMode, 'job');
+    assert.equal(data.provider, 'firecrawl');
+    assert.equal(data.searchType, 'offers');
+    assert.deepEqual(data.results, [{
+      title: 'Fallback offer',
+      url: 'https://example.com/job',
+      description: 'Umowa zlecenie',
+      category: 'likely_listing',
+    }]);
+  });
+  assert.equal(firecrawlRequests.length, 2);
+  assert.match(firecrawlRequests[1].url, /api\.firecrawl\.dev\/v2\/search/);
+  assert.deepEqual(JSON.parse(firecrawlRequests[1].options.body), {
+    query: 'student zlecenie oferta pracy',
+    limit: 20,
+    sources: [{ type: 'web' }],
+  });
+
+  const duckDuckGoRequests = [];
+  await withServer({
+    apiKey: '',
+    fetchImpl: async (url, options) => {
+      duckDuckGoRequests.push({ url, options });
+      if (String(url).includes('pracuj.pl')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'text/html; charset=utf-8' },
+          text: async () => '<html><body><div data-test="section-offers"></div></body></html>',
+        };
+      }
+      if (String(url).includes('duckduckgo.com')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => `<!doctype html><html><body>
+            <a class="result__a" href="https://example.com/ddg-job">DDG offer</a>
+            <a class="result__snippet" href="#">Umowa zlecenie</a>
+          </body></html>`,
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student zlecenie', mode: 'offers' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.fallbackUsed, true);
+    assert.equal(data.provider, 'duckduckgo-html');
+    assert.equal(data.results[0].title, 'DDG offer');
+    assert.equal(data.results[0].category, 'likely_listing');
+  });
+  assert.equal(duckDuckGoRequests.length, 2);
+  assert.equal(
+    new URL(duckDuckGoRequests[1].url).searchParams.get('q'),
+    'student zlecenie oferta pracy',
+  );
 });
 
 test('POST /api/search-web job mode uses the general index and sorts likely listings first', async () => {

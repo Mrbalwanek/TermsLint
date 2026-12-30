@@ -65,6 +65,7 @@ const form = document.getElementById('offer-form');
 const rawTextEl = document.getElementById('rawText');
 const resultsEl = document.getElementById('results');
 const sourceModeLabel = document.getElementById('source-mode-label');
+const sourceTrimNote = document.getElementById('source-trim-note');
 
 let offerStorage;
 try {
@@ -901,10 +902,15 @@ function invalidateReport() {
   document.dispatchEvent(new CustomEvent('termslint:reset'));
 }
 
+function setSourceTrimNote(visible) {
+  if (sourceTrimNote) sourceTrimNote.hidden = !visible;
+}
+
 rawTextEl.addEventListener('input', () => {
   currentSourceMode = 'pasted';
   currentSourceUrl = null;
   currentFetchedAt = null;
+  setSourceTrimNote(false);
   invalidateReport();
   sourceModeLabel.textContent = tr('sourcePasted');
 });
@@ -924,6 +930,7 @@ document.addEventListener('termslint:source', (event) => {
   currentSourceMode = source.sourceMode === 'live' ? 'live' : 'pasted';
   currentSourceUrl = typeof source.sourceUrl === 'string' ? source.sourceUrl : null;
   currentFetchedAt = typeof source.fetchedAt === 'string' ? source.fetchedAt : null;
+  setSourceTrimNote(source.textTrimming === true);
   sourceModeLabel.textContent = currentSourceMode === 'live'
     ? tr('sourceLive')
     : tr('sourcePasted');
@@ -942,6 +949,7 @@ document.querySelectorAll('[data-sample]').forEach((button) => {
     currentSourceMode = 'synthetic';
     currentSourceUrl = null;
     currentFetchedAt = null;
+    setSourceTrimNote(false);
     invalidateReport();
     sourceModeLabel.textContent = tr('sourceSampleLoaded');
   });
@@ -954,6 +962,7 @@ document.getElementById('clear-btn').addEventListener('click', () => {
   currentSourceMode = 'pasted';
   currentSourceUrl = null;
   currentFetchedAt = null;
+  setSourceTrimNote(false);
   currentResult = null;
   currentErrors = null;
   comparison = null;

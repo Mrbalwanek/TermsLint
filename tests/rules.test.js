@@ -21,7 +21,7 @@ function baseContext(overrides = {}) {
   };
 }
 
-test('date-aware zlecenie minimum wage (2026 vs 2027)', () => {
+test('date-aware zlecenie minimum wage and live related-listing trimming', () => {
   const offerText = 'Umowa zlecenie, stawka 31,40 zł brutto/h';
   const in2026 = evaluateOffer({ rawText: offerText, context: baseContext({ workDate: '2026-12-20' }) }, rules);
   assert.equal(in2026.ok, true);
@@ -32,6 +32,22 @@ test('date-aware zlecenie minimum wage (2026 vs 2027)', () => {
   const flag = in2027.flags.find((f) => f.ruleId === 'BELOW_MIN_WAGE_HOURLY');
   assert.ok(flag);
   assert.equal(flag.quote, '31,40 zł brutto/h');
+
+  const withRelated = `${offerText}\n### Więcej od tego ogłoszeniodawcy\nUmowa o pracę, 4 000 zł miesięcznie`;
+  const live = evaluateOffer(
+    { rawText: withRelated, sourceMode: 'live', context: baseContext({ workDate: '2027-01-05' }) },
+    rules,
+  );
+  assert.equal(live.effectiveOffer.contractType, 'zlecenie');
+  assert.equal(live.effectiveOffer.payMin, 31.4);
+  assert.deepEqual(live.textTrimming, { relatedListingsRemoved: true });
+
+  const pasted = evaluateOffer(
+    { rawText: withRelated, sourceMode: 'pasted', context: baseContext({ workDate: '2027-01-05' }) },
+    rules,
+  );
+  assert.equal(pasted.effectiveOffer.contractType, 'unknown');
+  assert.equal(pasted.textTrimming, null);
 });
 
 test('range crossing 2027 minimum wage gives needs_review, not red_flags', () => {

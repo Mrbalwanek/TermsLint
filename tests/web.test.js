@@ -9,14 +9,29 @@ import {
   htmlToText,
   parseDuckDuckGoResults,
   parsePracujJobOffers,
+  trimRelatedListings,
 } from '../src/web.js';
 
-test('HTML fallback removes executable content and preserves readable offer text', () => {
+test('HTML fallback and related-listing trimming preserve readable offer text', () => {
   const text = htmlToText(`<!doctype html><html><head><style>secret</style><script>alert(1)</script></head>
     <body><h1>Oferta</h1><p>Umowa zlecenie &amp; 35 zł brutto/h</p><ul><li>18+</li><li>bezpłatny dzień próbny</li></ul></body></html>`);
   assert.match(text, /Umowa zlecenie & 35 zł brutto\/h/);
   assert.match(text, /bezpłatny dzień próbny/);
   assert.doesNotMatch(text, /alert|secret|<script/);
+
+  const mainOffer = 'Umowa zlecenie, stawka 31,40–35 zł brutto/h';
+  const withRelated = `${mainOffer}\n### Więcej od tego ogłoszeniodawcy\nUmowa o pracę, 4 000 zł miesięcznie`;
+  assert.deepEqual(trimRelatedListings(withRelated), { text: mainOffer, trimmed: true });
+  assert.deepEqual(trimRelatedListings(`Offer\n**Podobne ogłoszenia**\nOther job`), {
+    text: 'Offer',
+    trimmed: true,
+  });
+  assert.deepEqual(trimRelatedListings(`Offer\n### **Podobne ogłoszenia** ###\nOther job`), {
+    text: 'Offer',
+    trimmed: true,
+  });
+  assert.equal(trimRelatedListings('Offer mentioning similar jobs in its description').trimmed, false);
+  assert.equal(trimRelatedListings(mainOffer).trimmed, false);
 });
 
 test('DuckDuckGo fallback unwraps redirects and pairs titles with snippets', () => {

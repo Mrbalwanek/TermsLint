@@ -1,5 +1,5 @@
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
-import { classifySearchResults, filterSearchResults } from '../src/web.js';
+import { classifySearchResults, filterSearchResults, trimRelatedListings } from '../src/web.js';
 import { initSourcePickers, setSourceMethod } from './sourcePicker.js';
 import {
   dashboardTextKey,
@@ -188,7 +188,7 @@ async function requestWebSearch(query, searchMode = 'web') {
       ...(result.category ? { category: result.category } : {}),
     });
   }
-  return results;
+  return { results, fallbackUsed: data.fallbackUsed === true };
 }
 
 async function requestJobOffers(query) {
@@ -196,7 +196,9 @@ async function requestJobOffers(query) {
   let primaryError = null;
   try {
     const primaryResults = await requestWebSearch(query, 'offers');
-    if (primaryResults.length > 0) return present(primaryResults);
+    // A server-side fallback may legitimately return an empty list. Do not
+    // repeat that fallback in the browser just because the list is empty.
+    if (primaryResults.results.length > 0 || primaryResults.fallbackUsed) return present(primaryResults.results);
   } catch (error) {
     primaryError = error;
   }
@@ -204,7 +206,7 @@ async function requestJobOffers(query) {
   let fallbackError = null;
   try {
     const fallbackResults = await requestWebSearch(query, 'job');
-    if (fallbackResults.length > 0) return present(fallbackResults);
+    if (fallbackResults.results.length > 0 || fallbackResults.fallbackUsed) return present(fallbackResults.results);
   } catch (error) {
     fallbackError = error;
   }
@@ -212,7 +214,7 @@ async function requestJobOffers(query) {
   // General results are the final fallback when both job-specific providers fail.
   try {
     const webResults = await requestWebSearch(query, 'web');
-    if (webResults.length > 0) return present(webResults);
+    if (webResults.results.length > 0) return present(webResults.results);
   } catch (error) {
     throw fallbackError || primaryError || error;
   }
@@ -366,11 +368,11 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     clear(resultsContainer);
     setStatus(status, searchingMessage);
     try {
-      const results = searchMode === 'job'
-        ? await requestJobOffers(query)
+      const response = searchMode === 'job'
+        ? { results: await requestJobOffers(query) }
         : await requestWebSearch(query, searchMode);
       hideArticlesOrInfo = false;
-      renderResults(results);
+      renderResults(response.results);
     } catch (error) {
       const message = error.message || tr('couldNotSearchWeb');
       setStatus(status, message, 'error');
@@ -466,9 +468,17 @@ updatePayoutPeriodField();
 function loadOfferText(text, source) {
   setSourceMethod('offer', 'text');
   const offerText = byId('rawText');
+  // Preserve the fetched text for review. The engine applies the same live-only
+  // trimming immediately before parsing; editing the field switches to pasted
+  // text and disables this cleanup.
+  const trimming = source?.sourceMode === 'live'
+    ? trimRelatedListings(text)
+    : { trimmed: false };
   offerText.value = text;
   offerText.dispatchEvent(new Event('input', { bubbles: true }));
-  document.dispatchEvent(new CustomEvent('termslint:source', { detail: source }));
+  document.dispatchEvent(new CustomEvent('termslint:source', {
+    detail: { ...source, textTrimming: trimming.trimmed },
+  }));
   activateModule('offer');
   offerText.focus();
 }

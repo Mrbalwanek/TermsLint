@@ -3,6 +3,7 @@
 // Never uses AI and never claims "no_flags_found" means "safe" or legally verified.
 
 import { parseOfferText } from './parser.js';
+import { trimRelatedListings } from './web.js';
 
 const CONTRACT_TYPES = new Set(['uop', 'zlecenie', 'dzielo', 'b2b', 'unknown']);
 const PAY_TYPES = new Set(['hourly', 'monthly', 'unknown']);
@@ -1010,10 +1011,17 @@ export function evaluateOffer(input, rules) {
   const normalizedOverrides = normalizeOverrides(input.overrides);
   if (normalizedOverrides.errors) return { ok: false, errors: normalizedOverrides.errors };
 
+  // Keep the original fetched text available for review, but do not let related
+  // marketplace listings contaminate the offer being evaluated. Pasted text is
+  // deliberately left untouched.
+  const textTrimming = input.sourceMode === 'live'
+    ? trimRelatedListings(input.rawText)
+    : { text: input.rawText, trimmed: false };
+
   const ageCtx = resolveAgeContext(input.context);
   if (!ageCtx.ok) return { ok: false, errors: ageCtx.errors };
 
-  const parsed = parseOfferText(input.rawText);
+  const parsed = parseOfferText(textTrimming.text);
   const { effectiveOffer, overriddenFields } = mergeWithOverrides(parsed, normalizedOverrides.overrides);
   if (
     effectiveOffer.payMin !== null &&
@@ -1383,6 +1391,7 @@ export function evaluateOffer(input, rules) {
     sourceMode: input.sourceMode || 'pasted',
     sourceUrl: input.sourceUrl ?? null,
     fetchedAt: input.fetchedAt ?? null,
+    textTrimming: textTrimming.trimmed ? { relatedListingsRemoved: true } : null,
     status,
     missingFields,
     overriddenFields,

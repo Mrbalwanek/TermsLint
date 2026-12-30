@@ -543,6 +543,61 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
     .slice(0, PRACUJ_OFFERS_RESULT_LIMIT);
 }
 
+// Server-side fallback for the offers mode. Keep the same provider selection and
+// query shaping as the existing job mode, but return data instead of writing a
+// response so the offers endpoint can mark the fallback explicitly.
+async function searchJobFallback(query, apiKey, fetchImpl, timeoutMs) {
+  const providerQuery = buildJobSearchQuery(query);
+  if (!apiKey) {
+    const searchUrl = new URL(PUBLIC_SEARCH_URL);
+    searchUrl.searchParams.set('q', providerQuery);
+    const response = await fetchImpl(searchUrl.toString(), {
+      headers: {
+        Accept: 'text/html,application/xhtml+xml',
+        'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (compatible; TermsLint/1.0)',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: 'error',
+    });
+    if (response.status === 202) throw new Error('SEARCH_PROVIDER_CHALLENGE');
+    if (!response.ok) throw new Error('UPSTREAM_ERROR');
+    const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
+    if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
+    const items = parseDuckDuckGoResults(html);
+    if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
+    const normalized = normalizeSearchResultItems(items, 20);
+    return {
+      results: presentSearchResults(normalized, 'job'),
+      provider: 'duckduckgo-html',
+    };
+  }
+
+  const response = await fetchImpl(FIRECRAWL_SEARCH_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      query: providerQuery,
+      limit: 20,
+      sources: [{ type: 'web' }],
+    }),
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
+  });
+  const payload = await readFirecrawlPayload(response);
+  if (!response.ok || payload?.success === false) throw new Error('UPSTREAM_ERROR');
+  const normalized = normalizeSearchResults(payload, 20);
+  if (!normalized) throw new Error('INVALID_UPSTREAM_RESPONSE');
+  return {
+    results: presentSearchResults(normalized, 'job'),
+    provider: 'firecrawl',
+  };
+}
+
 function responseHeader(response, name) {
   return response.headers?.get?.(name) || '';
 }
@@ -852,11 +907,36 @@ export function createAppHandler({
         if (searchMode === 'offers') {
           try {
             const results = await searchPracujOffers(check.query, fetchImpl, fetchTimeoutMs);
+            if (results.length > 0) {
+              sendJson(res, 200, {
+                ok: true,
+                results,
+                provider: 'pracuj-pl',
+                searchType: 'offers',
+              });
+              return;
+            }
+            // An empty relevant Pracuj result has the same fallback behavior as
+            // the browser: try the general job index before showing empty UI.
+          } catch {
+            // The general job index is the server-side fallback for provider
+            // errors, challenges, timeouts, and unreadable responses.
+          }
+
+          try {
+            const fallback = await searchJobFallback(
+              check.query,
+              apiKey,
+              fetchImpl,
+              fetchTimeoutMs,
+            );
             sendJson(res, 200, {
               ok: true,
-              results,
-              provider: 'pracuj-pl',
+              results: fallback.results,
+              provider: fallback.provider,
               searchType: 'offers',
+              fallbackUsed: true,
+              fallbackMode: 'job',
             });
           } catch (error) {
             const failure = apiErrorPayload(
