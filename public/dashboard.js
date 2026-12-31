@@ -71,7 +71,7 @@ const statusStates = new WeakMap();
 
 function setStatus(node, message, kind = '') {
   statusStates.set(node, { message, kind });
-  node.textContent = translateDashboardText(asText(message, 'Unknown error.'));
+  node.textContent = translateDashboardText(asText(message, tr('unknownError')));
   node.classList.remove('is-error', 'is-success');
   if (kind) node.classList.add(`is-${kind}`);
 }
@@ -147,7 +147,7 @@ async function requestPublicUrl(url) {
     throw new Error(asText(data?.error, fallback));
   }
   if (typeof data.rawText !== 'string' || !data.rawText.trim()) {
-    throw new Error('The page returned no readable text. Paste it manually instead.');
+    throw new Error(tr('pageNoReadableText'));
   }
   return data;
 }
@@ -172,7 +172,7 @@ async function requestWebSearch(query, searchMode = 'web') {
     throw new Error(asText(data?.error, fallback));
   }
   if (!Array.isArray(data.results)) {
-    throw new Error('The search returned an invalid response.');
+    throw new Error(tr('invalidSearchResponse'));
   }
 
   const seenUrls = new Set();
@@ -732,7 +732,7 @@ publicUrlForm.addEventListener('submit', async (event) => {
     publicUrlRecovery.hidden = true;
     clear(publicUrlRecovery);
   }
-  setStatus(publicUrlStatus, 'Fetching the public page through the server…');
+  setStatus(publicUrlStatus, tr('fetchingPublicPage'));
 
   try {
     const data = await requestPublicUrl(byId('public-url').value.trim());
@@ -755,7 +755,7 @@ publicUrlForm.addEventListener('submit', async (event) => {
     useOfferText.disabled = false;
     useUrlText.disabled = false;
     publicUrlResult.hidden = false;
-    setStatus(publicUrlStatus, 'Text fetched. Copy it or send it to the Scholarships tab.', 'success');
+    setStatus(publicUrlStatus, tr('textFetchedCopy'), 'success');
   } catch (error) {
     fetchedText = '';
     fetchedSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
@@ -763,7 +763,7 @@ publicUrlForm.addEventListener('submit', async (event) => {
     useOfferText.disabled = true;
     useUrlText.disabled = true;
     publicUrlResult.hidden = true;
-    const message = error.message || 'Could not fetch the public URL.';
+    const message = error.message || tr('couldNotFetchPublicUrl');
     setStatus(publicUrlStatus, message, 'error');
     showManualTextRecovery(publicUrlRecovery, {
       sourceModule: 'offer',
@@ -780,12 +780,12 @@ useUrlText.disabled = true;
 useOfferText.addEventListener('click', () => {
   if (!fetchedText) return;
   loadOfferText(fetchedText, fetchedSource);
-  setStatus(publicUrlStatus, 'Text loaded into Job Offers. Click Run check to review it.', 'success');
+  setStatus(publicUrlStatus, tr('textLoadedOffers'), 'success');
 });
 useUrlText.addEventListener('click', () => {
   if (!fetchedText) return;
   loadScholarshipText(fetchedText, fetchedSource);
-  setStatus(scholarshipStatus, 'Fetched text loaded into Scholarships. Add your context and evaluate.', 'success');
+  setStatus(scholarshipStatus, tr('fetchedTextLoadedScholarships'), 'success');
 });
 
 const scholarshipUrlForm = byId('scholarship-url-form');
@@ -794,7 +794,7 @@ scholarshipUrlForm.addEventListener('submit', async (event) => {
   const submit = scholarshipUrlForm.querySelector('button[type="submit"]');
   const status = byId('scholarship-url-status');
   submit.disabled = true;
-  setStatus(status, 'Fetching the public link…');
+  setStatus(status, tr('fetchingPublicLink'));
   try {
     const data = await requestPublicUrl(byId('scholarship-url').value.trim());
     fetchedText = data.rawText;
@@ -804,10 +804,10 @@ scholarshipUrlForm.addEventListener('submit', async (event) => {
       fetchedAt: data.fetchedAt || null,
     };
     loadScholarshipText(fetchedText, fetchedSource);
-    setStatus(status, 'Link fetched and loaded into Scholarships.', 'success');
-    setStatus(scholarshipStatus, 'Add your context and evaluate the scholarship.', 'success');
+    setStatus(status, tr('linkFetchedScholarships'), 'success');
+    setStatus(scholarshipStatus, tr('addContextEvaluate'), 'success');
   } catch (error) {
-    setStatus(status, error.message || 'Could not fetch the public link.', 'error');
+    setStatus(status, error.message || tr('couldNotFetchPublicLink'), 'error');
   } finally {
     submit.disabled = false;
   }
@@ -817,14 +817,14 @@ function renderScholarshipErrors(errors, updateStatus = true) {
   currentScholarshipErrors = errors;
   currentScholarshipResult = null;
   clear(scholarshipResult);
-  const items = Array.isArray(errors) ? errors : [errors || 'Evaluation could not be completed.'];
+  const items = Array.isArray(errors) ? errors : [errors || tr('evaluationCouldNotComplete')];
   const message = items
-    .map((error) => asText(error, 'Evaluation could not be completed.'))
+    .map((error) => asText(error, tr('evaluationCouldNotComplete')))
     .join(' ');
   scholarshipResult.appendChild(make('p', null, message));
   scholarshipResult.hidden = false;
   if (updateStatus) {
-    setStatus(scholarshipStatus, 'Could not evaluate the scholarship. Check the highlighted input.', 'error');
+    setStatus(scholarshipStatus, tr('couldNotEvaluateCheckInput'), 'error');
   }
 }
 
@@ -870,7 +870,7 @@ function makeEvidenceGroup(titleKey, items) {
 
 function renderScholarshipEvidence(parsed) {
   const details = make('details', 'scholarship-evidence');
-  details.appendChild(make('summary', null, 'Evidence from the text'));
+  details.appendChild(make('summary', null, tr('evidenceFromText')));
   const body = make('div', 'scholarship-evidence-content');
   const groups = [
     makeEvidenceGroup('evidenceDeadlines', (parsed.deadlines || []).map((item) => ({
@@ -899,7 +899,7 @@ function renderScholarshipEvidence(parsed) {
     body.appendChild(group);
     groupCount += 1;
   }
-  if (groupCount === 0) body.appendChild(make('p', null, 'No additional evidence was detected.'));
+  if (groupCount === 0) body.appendChild(make('p', null, tr('evidenceNone')));
   details.appendChild(body);
   return details;
 }
@@ -923,15 +923,15 @@ function renderScholarship(result, updateStatus = true) {
     ? 'ok'
     : result.status === 'needs_review' || result.status === 'red_flags' ? 'flag' : '';
   const summaryItems = [
-    { key: 'status', label: 'Status', value: result.status, tone: statusTone },
-    { key: 'deadline', label: 'Next deadline', value: result.deadlineSummary?.nextDeadline || 'Not found' },
-    { key: 'days-left', label: 'Days left', value: daysLeft ?? '—', tone: deadlineTone },
+    { key: 'status', label: tr('statusLabel'), value: result.status, tone: statusTone },
+    { key: 'deadline', label: tr('nextDeadlineLabel'), value: result.deadlineSummary?.nextDeadline || tr('notFound') },
+    { key: 'days-left', label: tr('daysLeftLabel'), value: daysLeft ?? '—', tone: deadlineTone },
     {
       key: 'missing-context',
-      label: 'Missing context',
+      label: tr('missingContextLabel'),
       value: result.missingFields.length
         ? result.missingFields.map((field) => translateDashboardText(field)).join(', ')
-        : 'None',
+        : tr('noneLabel'),
     },
   ];
   for (const { key, label, value, tone } of summaryItems) {
@@ -972,7 +972,7 @@ function renderScholarship(result, updateStatus = true) {
   }
 
   if (result.flags.length) {
-    scholarshipResult.appendChild(make('h4', null, 'Flags and evidence'));
+    scholarshipResult.appendChild(make('h4', null, tr('flagsEvidence')));
     for (const flag of result.flags) {
       const item = make('article', `dashboard-flag dashboard-flag--${flag.severity}`);
       item.appendChild(make('strong', null, translateRuleId(flag.ruleId, getLang())));
@@ -981,7 +981,7 @@ function renderScholarship(result, updateStatus = true) {
       scholarshipResult.appendChild(item);
     }
   } else {
-    scholarshipResult.appendChild(make('p', null, 'No textual flags found. This does not guarantee eligibility.'));
+    scholarshipResult.appendChild(make('p', null, tr('noTextualFlags')));
   }
 
   scholarshipResult.appendChild(renderScholarshipEvidence(result.parsed || {}));
@@ -991,12 +991,12 @@ function renderScholarship(result, updateStatus = true) {
     for (const note of result.notes) notes.appendChild(make('li', null, note));
     scholarshipResult.appendChild(notes);
   }
-  const sourceLink = makeHttpsLink(result.sourceUrl, 'Open official source');
+  const sourceLink = makeHttpsLink(result.sourceUrl, tr('openOfficialSource'));
   if (sourceLink) scholarshipResult.appendChild(sourceLink);
 
   scholarshipResult.hidden = false;
   if (updateStatus) {
-    setStatus(scholarshipStatus, 'Evaluation complete. Always confirm the official regulations.', 'success');
+    setStatus(scholarshipStatus, tr('evaluationComplete'), 'success');
   }
 }
 
@@ -1007,9 +1007,9 @@ byId('scholarship-form').addEventListener('submit', (event) => {
   scholarshipResult.hidden = true;
   try {
     const rawText = scholarshipText.value;
-    if (!rawText.trim()) throw new Error('Paste scholarship text first.');
+    if (!rawText.trim()) throw new Error(tr('pasteScholarshipFirst'));
     const todayDate = byId('scholarship-today').value;
-    if (!todayDate) throw new Error('Choose the reference date.');
+    if (!todayDate) throw new Error(tr('chooseReferenceDate'));
 
     const context = { todayDate, educationStatus: byId('scholarship-education').value };
     const optionalNumber = (id, label) => {
@@ -1049,7 +1049,7 @@ byId('scholarship-form').addEventListener('submit', (event) => {
     renderScholarship(result);
   } catch (error) {
     scholarshipResult.hidden = true;
-    setStatus(scholarshipStatus, error.message || 'Could not evaluate the scholarship.', 'error');
+    setStatus(scholarshipStatus, error.message || tr('couldNotEvaluate'), 'error');
   }
 });
 
@@ -1633,7 +1633,7 @@ setupWebSearch({
     sourceUrl: data.sourceUrl || result.url,
     fetchedAt: data.fetchedAt || null,
   }),
-  loadedMessage: 'Text loaded into Job Offers. Click Run check to review it.',
+  loadedMessage: tr('textLoadedOffers'),
 });
 
 const scholarshipSearch = setupWebSearch({
@@ -1649,7 +1649,7 @@ const scholarshipSearch = setupWebSearch({
     sourceUrl: data.sourceUrl || result.url,
     fetchedAt: data.fetchedAt || null,
   }),
-  loadedMessage: 'Add your context and evaluate the scholarship.',
+  loadedMessage: tr('addContextEvaluate'),
 });
 clearScholarshipSearch = scholarshipSearch?.clear || (() => {});
 byId('scholarship-search-clear')?.addEventListener('click', clearScholarshipSearch);
