@@ -202,6 +202,25 @@ export function evaluateScholarship(input) {
       }
     }
 
+    if (cue.tag === 'education_status_required') {
+      if (isMissingEducation(ctx.educationStatus)) {
+        addMissing(missingFields, 'educationStatus');
+        pushFlag({
+          ruleId: 'MISSING_EDUCATION_STATUS',
+          severity: 'review',
+          quote: cue.quote,
+          reason: 'Text has an education-status requirement. Enter educationStatus to compare.',
+        });
+      } else if (ctx.educationStatus === 'not_a_student') {
+        pushFlag({
+          ruleId: 'SCHOLARSHIP_STUDENT_ONLY',
+          severity: 'review',
+          quote: cue.quote,
+          reason: 'Text is aimed at pupils or students.',
+        });
+      }
+    }
+
     if (cue.tag === 'age_18_plus') {
       if (!isValidAge(ctx.ageYears)) {
         addMissing(missingFields, 'ageYears');
@@ -251,7 +270,9 @@ export function evaluateScholarship(input) {
   const sourceAmounts = multipliesMonthly && monthlyPlnAmounts.length > 0
     ? monthlyPlnAmounts
     : plnAmounts;
-  const canMultiply = multipliesMonthly && monthlyPlnAmounts.length > 0;
+  const canMultiply = multipliesMonthly
+    && monthlyPlnAmounts.length === 1
+    && !monthlyPlnAmounts[0].isRange;
   const months = payoutPeriod === 'custom'
     ? ctx.monthsCount
     : FIXED_PAYOUT_MONTHS[payoutPeriod];
@@ -262,7 +283,13 @@ export function evaluateScholarship(input) {
         payoutPeriod,
         amountPLN: sourceAmount.value,
         sourcePeriod: sourceAmount.period,
-        amountsPLN: sourceAmounts.map(({ value, period }) => ({ value, period })),
+        amountsPLN: sourceAmounts.map((amount) => ({
+          value: amount.value,
+          period: amount.period,
+          ...(amount.isRange
+            ? { isRange: true, minValue: amount.minValue, maxValue: amount.maxValue }
+            : {}),
+        })),
         ...(canMultiply
           ? {
               monthlyPLN: sourceAmount.value,

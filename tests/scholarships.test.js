@@ -253,6 +253,85 @@ test('rejects invalid profile input instead of returning a clean result', () => 
   );
 });
 
+test('real listing separates income, registration wording, documents, and monthly ranges', () => {
+  const rawText = [
+    'termin składania wniosków: 31.07.2026',
+    'W edycji 2026/2027 o stypendium mogą ubiegać się uczniowie szkół podstawowych klas 4-8, uczniowie szkół ponadpodstawowych. Wymagane jest pobieranie nauki w szkołach na terenie m.st. Warszawy, średnia ocen co najmniej 4,0 dla uczniów, dochód netto na osobę w gospodarstwie domowym nie wyższy niż 3000 zł w 2025 roku.',
+    'Roczny plan stypendialny na 2026 rok przewiduje w przybliżeniu 236 stypendiów dla uczniów i 182 dla studentów w okresie wrzesień-grudzień 2026. Miesięczne stawki w okresie 2026/2027 wynoszą w przybliżeniu: dla uczniów szkół podstawowych 500-800 zł, dla uczniów szkół ponadpodstawowych 750-1000 zł.',
+    'Wniosek należy uzupełnić w Elektronicznym Systemie do Obsługi Stypendiów. W systemie może zarejestrować się pełnoletni kandydat, rodzic albo opiekun niepełnoletniego kandydata, dyrektor szkoły albo osoba znająca sytuację kandydata. Wymagane dokumenty należy załączyć w formie skanów.',
+    'Nabór dla uczniów prowadzony jest od 26 czerwca do 31 lipca 2026 roku.',
+  ].join('\n');
+
+  const parsed = parseScholarshipText(rawText);
+  assert.deepEqual(
+    parsed.amounts.map(({ value, minValue, maxValue, period, quote }) => ({
+      value, minValue, maxValue, period, quote,
+    })),
+    [
+      { value: 800, minValue: 500, maxValue: 800, period: 'monthly', quote: '500-800 zł' },
+      { value: 1000, minValue: 750, maxValue: 1000, period: 'monthly', quote: '750-1000 zł' },
+    ],
+  );
+  assert.equal(parsed.amounts.some(({ value }) => value === 3000), false);
+  assert.deepEqual(parsed.requiredDocs, [{ id: 'application_form', quote: 'Wniosek' }]);
+  assert.deepEqual(parsed.eligibilityCues, [
+    { tag: 'education_status_required', quote: 'uczniowie szkół podstawowych' },
+    { tag: 'income_limit_mentioned', quote: 'dochód netto na osobę' },
+  ]);
+
+  const result = evaluateScholarship({
+    rawText,
+    context: {
+      todayDate: '2026-12-28',
+      ageYears: 17,
+      educationStatus: 'high_school',
+      gpa: 4.2,
+      payoutPeriod: 'none',
+    },
+  });
+  assert.deepEqual(result.flags.map(({ ruleId }) => ruleId), [
+    'DEADLINE_PASSED',
+    'INCOME_CRITERIA_CHECK',
+  ]);
+  assert.equal(result.deadlineSummary.daysLeft, -150);
+  assert.equal(result.localSimulation.estimatedTotalPLN, undefined);
+  assert.equal(result.localSimulation.amountsPLN.length, 2);
+  assert.equal(result.localSimulation.amountsPLN[0].minValue, 500);
+  assert.equal(result.localSimulation.amountsPLN[0].maxValue, 800);
+  assert.equal(result.localSimulation.amountsPLN[1].minValue, 750);
+  assert.equal(result.localSimulation.amountsPLN[1].maxValue, 1000);
+
+  const multiplied = evaluateScholarship({
+    rawText,
+    context: { todayDate: '2026-12-28', payoutPeriod: 'school_year' },
+  });
+  assert.equal(multiplied.localSimulation.estimatedTotalPLN, undefined);
+  assert.equal(multiplied.localSimulation.amountsPLN.length, 2);
+
+  const missingContext = evaluateScholarship({
+    rawText,
+    context: { todayDate: '2026-12-28', ageYears: 17, educationStatus: 'unknown' },
+  });
+  assert.ok(missingContext.missingFields.includes('gpa'));
+  assert.ok(missingContext.missingFields.includes('educationStatus'));
+  assert.ok(missingContext.flags.some(({ ruleId }) => ruleId === 'MISSING_EDUCATION_STATUS'));
+  const notStudent = evaluateScholarship({
+    rawText,
+    context: { todayDate: '2026-12-28', educationStatus: 'not_a_student', gpa: 4.2 },
+  });
+  assert.ok(notStudent.flags.some(({ ruleId }) => ruleId === 'SCHOLARSHIP_STUDENT_ONLY'));
+
+  assert.deepEqual(parseScholarshipText('Termin składania wniosków: 31.07.2026').requiredDocs, []);
+  assert.deepEqual(
+    parseScholarshipText('W systemie może zarejestrować się pełnoletni kandydat.').eligibilityCues,
+    [],
+  );
+  assert.ok(parseScholarshipText('Uczniowie szkół podstawowych.').eligibilityCues
+    .some(({ tag }) => tag === 'education_status_required'));
+  assert.ok(parseScholarshipText('Tylko dla pełnoletnich kandydatów.').eligibilityCues
+    .some(({ tag }) => tag === 'age_18_plus'));
+});
+
 test('requires a positive whole number only for a custom payout period', () => {
   const base = {
     rawText: 'Apply by 2027-01-31. 500 zł miesięcznie.',

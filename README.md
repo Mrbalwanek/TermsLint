@@ -201,7 +201,7 @@ npm run test:ui
 
 The Node.js tests use `node --test`, injected fetch/DNS mocks, and local HTTP servers. The Playwright tests use mocked browser API responses. You do not need a real Firecrawl key or credits.
 
-Current version: **125/125 Node.js tests passing** and **18/18 Playwright browser tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, scholarship status/deadline colors, aligned context controls, scholarship clear/reset, GradBuddy, server/SSRF protections, search classification/filtering, three-card pagination, 220-character result descriptions, aggregator/search-list labeling, and UI token checks.
+Current version: **126/126 Node.js tests passing** and **18/18 Playwright browser tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, real-listing income/range/document/eligibility and missing-context parsing, scholarship status/deadline colors, aligned context controls, scholarship clear/reset, GradBuddy, server/SSRF protections, search classification/filtering, three-card pagination, 220-character result descriptions, aggregator/search-list labeling, and UI token checks.
 
 Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, a real Pracuj.pl offers probe returned HTTP 200; provider result counts can vary.
 

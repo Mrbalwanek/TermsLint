@@ -917,8 +917,11 @@ function renderScholarship(result, updateStatus = true) {
         : [{ value: simulation.amountPLN, period: simulation.sourcePeriod }];
       for (const amount of amounts) {
         const period = tr(PERIOD_EVIDENCE_KEYS[amount.period] || 'periodOneTime');
+        const amountLabel = amount.isRange
+          ? `${amount.minValue}–${amount.maxValue}`
+          : amount.value;
         box.appendChild(makeRaw('span', 'dashboard-simulation-amount', tr('localSimulationAmount', {
-          amountPLN: amount.value,
+          amountPLN: amountLabel,
           period,
         })));
       }

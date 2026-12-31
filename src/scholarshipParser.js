@@ -34,7 +34,7 @@ const EN_MONTHS = {
 const DOC_PATTERNS = [
   {
     id: 'application_form',
-    regex: /wniosk(?:e|ów|ow)|formularz\s+zg[łl]oszeniow[a-ząćęłńóśźż]*|application\s+form/gi,
+    regex: /formularz\s+zg[łl]oszeniow[a-ząćęłńóśźż]*|application\s+form/gi,
   },
   {
     id: 'income_proof',
@@ -65,15 +65,19 @@ const ELIGIBILITY_PATTERNS = [
   },
   {
     tag: 'high_school_only',
-    regex: /uczni[óo]w\s+szk[óo][łl]\s+[śs]rednich|szk[óo][łl]\s+ponadpodstawowych|licealist[óo]w|high\s+school\s+students?\s+only|secondary\s+school\s+students?\s+only/gi,
+    regex: /uczni(?:owie|ów)\s+szk[óo][łl]\s+[śs]rednich|szk[óo][łl]\s+ponadpodstawowych|licealist[óo]w|high\s+school\s+students?\s+only|secondary\s+school\s+students?\s+only/gi,
+  },
+  {
+    tag: 'education_status_required',
+    regex: /uczni(?:owie|ów)\s+szk[óo][łl]\s+(?:podstawowych|ponadpodstawowych)/gi,
   },
   {
     tag: 'age_18_plus',
-    regex: /(?<!\d)18\s*\+(?!\s*(?:z[łl]|pln|eur|usd|%))|pe[łl]noletni[a-ząćęłńóśźż]*|uko[ńn]czon[ye]\s+18\s+lat|must\s+be\s+(?:at\s+least\s+)?18(?:\s+or\s+older)?|18\s+years?\s+or\s+older/gi,
+    regex: /(?<!\d)18\s*\+(?!\s*(?:z[łl]|pln|eur|usd|%))|uko[ńn]czon[ye]\s+18\s+lat|must\s+be\s+(?:at\s+least\s+)?18(?:\s+or\s+older)?|18\s+years?\s+or\s+older|(?:tylko|wy[łl][ąa]cznie)\s+(?:dla\s+)?pe[łl]noletni[a-ząćęłńóśźż]*|wymag(?:ana|any|ane|anej)\s+pe[łl]noletnioś[ci]+|pe[łl]noletni[a-ząćęłńóśźż]*\s+(?:kandydat|osoba|ucze[ńn]|student)[a-ząćęłńóśźż]*\s+(?:musi|powinien|powinna)/gi,
   },
   {
     tag: 'income_limit_mentioned',
-    regex: /kryterium\s+dochodow[a-ząćęłńóśźż]*|doch[óo]d\s+na\s+osob[ęe]|financial\s+need|income\s+(?:limit|threshold)/gi,
+    regex: /kryterium\s+dochodow[a-ząćęłńóśźż]*|doch[óo]d(?:\s+[a-ząćęłńóśźż]+){0,5}\s+na\s+osob[ęeaiuy]|doch[óo]d\s+na\s+osob[ęeaiuy]|financial\s+need|income\s+(?:limit|threshold)/gi,
   },
 ];
 
@@ -171,8 +175,55 @@ function normalizeCurrency(rawCurrency) {
   return 'PLN';
 }
 
+function textContext(text, index, length, sentence = false) {
+  const before = text.slice(0, index);
+  const after = text.slice(index + length);
+  const beforeMarkers = sentence
+    ? ['.', '!', '?', '\n']
+    : ['.', '!', '?', ';', ',', '\n'];
+  const afterMarkers = beforeMarkers;
+  let start = 0;
+  for (const marker of beforeMarkers) {
+    start = Math.max(start, before.lastIndexOf(marker) + 1);
+  }
+  let end = text.length;
+  for (const marker of afterMarkers) {
+    const next = after.indexOf(marker);
+    if (next >= 0) end = Math.min(end, index + length + next);
+  }
+  return {
+    before: text.slice(start, index),
+    after: text.slice(index + length, end),
+    full: text.slice(start, end),
+  };
+}
+
+function isIncomeAmountContext(context) {
+  return /doch[óo]d|dochod|kryterium\s+dochod|limit\s+dochod|gospodarstw|na\s+osob[ęeaiuy]|income|financial\s+need|per\s+person/i.test(context.full);
+}
+
+function inferPeriod(context) {
+  if (/miesi[ęe]czne\s+(?:stawki|kwoty|wyp[łl]aty)|stawki\s+miesi[ęe]czne|miesi[ęe]cznie|monthly|per\s+month/i.test(context.full)) {
+    return 'monthly';
+  }
+  if (/roczn[ey]\s+(?:stawki|kwoty|wyp[łl]aty)|stawki\s+roczne|rocznie|yearly|per\s+year/i.test(context.full)) {
+    return 'yearly';
+  }
+  return 'one_time_or_unspecified';
+}
+
 function extractAmounts(text) {
   const found = [];
+  const occupiedRanges = [];
+  const rangeSeparator = String.raw`(?:\s*[-–—]\s*|\s+to\s+)`;
+  const rangeSuffixRegex = new RegExp(
+    `(?<![\\d.,])(?<min>${NUMBER_PATTERN})${rangeSeparator}(?<max>${NUMBER_PATTERN})\\s*(?<currency>z[łl]|pln|eur|usd|€|\\$)(?![a-ząćęłńóśźż])${PERIOD_SUFFIX}`,
+    'gi',
+  );
+  const rangePrefixRegex = new RegExp(
+    `(?<![\\w$])(?<currency>z[łl]|pln|eur|usd|€|\\$)\\s*(?<min>${NUMBER_PATTERN})${rangeSeparator}(?<max>${NUMBER_PATTERN})(?![a-ząćęłńóśźż])${PERIOD_SUFFIX}`,
+    'gi',
+  );
   const suffixRegex = new RegExp(
     `(?<![\\d.,])(?<value>${NUMBER_PATTERN})\\s*(?<currency>z[łl]|pln|eur|usd|€|\\$)(?![a-ząćęłńóśźż])${PERIOD_SUFFIX}`,
     'gi',
@@ -182,8 +233,44 @@ function extractAmounts(text) {
     'gi',
   );
 
+  const addAmount = (match, isRange = false) => {
+    const context = textContext(text, match.index, match[0].length, isRange);
+    if (isIncomeAmountContext(context)) return;
+    const rawValue = isRange ? match.groups.max : match.groups.value;
+    const value = parseNumber(rawValue);
+    const minValue = isRange ? parseNumber(match.groups.min) : null;
+    if (value === null || (isRange && minValue === null)) return;
+    const period = match.groups.period
+      ? normalizePeriod(match.groups.period)
+      : inferPeriod(context);
+    const amount = {
+      value,
+      currency: normalizeCurrency(match.groups.currency),
+      period,
+      quote: match[0].trim(),
+    };
+    if (isRange) {
+      amount.minValue = minValue;
+      amount.maxValue = value;
+      amount.isRange = true;
+    }
+    found.push({ index: match.index, amount });
+  };
+
+  // Capture a complete range before the single-amount expressions so only its
+  // upper bound is not mistaken for an unrelated one-time payment.
+  for (const regex of [rangeSuffixRegex, rangePrefixRegex]) {
+    for (const match of text.matchAll(regex)) {
+      occupiedRanges.push({ start: match.index, end: match.index + match[0].length });
+      addAmount(match, true);
+    }
+  }
+
   for (const [regex, isPrefix] of [[suffixRegex, false], [prefixRegex, true]]) {
     for (const match of text.matchAll(regex)) {
+      if (occupiedRanges.some(({ start, end }) => match.index < end && match.index + match[0].length > start)) {
+        continue;
+      }
       // Do not interpret the currency at the end of "18 zł" as a prefix
       // for the next number in "18 zł 18%".
       const isSymbolCurrency = match.groups.currency === '$' || match.groups.currency === '€';
@@ -195,18 +282,7 @@ function extractAmounts(text) {
       const isYearLikeValue = /^(?:19|20)\d{2}$/.test(normalizedValue);
       const followedByNumber = /^\s*\d/.test(text.slice(match.index + match[0].length));
       if (!isPrefix && isYearLikeValue && followedByNumber) continue;
-
-      const value = parseNumber(match.groups.value);
-      if (value === null) continue;
-      found.push({
-        index: match.index,
-        amount: {
-          value,
-          currency: normalizeCurrency(match.groups.currency),
-          period: normalizePeriod(match.groups.period),
-          quote: match[0].trim(),
-        },
-      });
+      addAmount(match);
     }
   }
 
@@ -227,13 +303,40 @@ function extractMinGpa(text) {
   return { value: null, quote: null };
 }
 
+function isApplicationFormContext(text, match) {
+  if (/application\s+form|formularz\s+zg[łl]oszeniow/i.test(match[0])) return true;
+  const before = text.slice(0, match.index);
+  const clauseStart = Math.max(
+    before.lastIndexOf('.'),
+    before.lastIndexOf(';'),
+    before.lastIndexOf('\n'),
+  ) + 1;
+  const clause = before.slice(clauseStart);
+  if (/(?:sk[łl]adania|z[łl]o[żz]enia|sk[łl]adanie|z[łl]o[żz]enie)\s*$/i.test(clause)) {
+    return false;
+  }
+  if (/(?:wymagane\s+dokumenty|dokumenty\s*:|required\s+documents?|documents?\s*:)/i.test(clause)) {
+    return true;
+  }
+  if (/(?:podpisany|podpisana)\s+$/i.test(clause)) return true;
+  const after = text.slice(match.index + match[0].length, match.index + match[0].length + 100);
+  return /^\s+(?:należy|nalezy|można|mozna|trzeba)/i.test(after);
+}
+
 function extractDocs(text) {
   const docs = [];
   const seen = new Set();
   for (const item of DOC_PATTERNS) {
     const regex = new RegExp(item.regex.source, item.regex.flags);
-    for (const match of text.matchAll(regex)) {
+    const matches = item.id === 'application_form'
+      ? [
+          ...text.matchAll(/wnios(?:ek|ku|kę|ków|kow|ki)(?![a-ząćęłńóśźż])/gi),
+          ...text.matchAll(regex),
+        ]
+      : text.matchAll(regex);
+    for (const match of matches) {
       if (seen.has(item.id)) break;
+      if (item.id === 'application_form' && !isApplicationFormContext(text, match)) continue;
       seen.add(item.id);
       docs.push({ id: item.id, quote: match[0].trim() });
     }
@@ -243,9 +346,18 @@ function extractDocs(text) {
 
 function extractEligibility(text) {
   const cues = [];
+  const seenTags = new Set();
   for (const item of ELIGIBILITY_PATTERNS) {
     const regex = new RegExp(item.regex.source, item.regex.flags);
     for (const match of text.matchAll(regex)) {
+      if (item.tag === 'high_school_only') {
+        const context = textContext(text, match.index, match[0].length, true);
+        const includesPrimary = /szk[óo][łl]\s+podstawowych/i.test(context.full);
+        const includesUpperSecondary = /szk[óo][łl]\s+ponadpodstawowych/i.test(context.full);
+        if (includesPrimary && includesUpperSecondary) continue;
+      }
+      if (seenTags.has(item.tag)) continue;
+      seenTags.add(item.tag);
       cues.push({ tag: item.tag, quote: match[0].trim() });
     }
   }

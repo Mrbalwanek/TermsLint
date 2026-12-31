@@ -1103,6 +1103,8 @@ const PL_SCHOLARSHIP_TEXT = new Map(Object.entries({
     'Tekst wskazuje, że stypendium jest przeznaczone dla studentów studiów.',
   'Text appears aimed at high school pupils.':
     'Tekst jest skierowany do uczniów szkół średnich.',
+  'Text is aimed at pupils or students.':
+    'Tekst jest skierowany do uczniów lub studentów.',
   'Text mentions an 18+ requirement. Enter ageYears to compare.':
     'Tekst zawiera wymóg 18+. Podaj swój wiek, aby porównać.',
   'Text mentions an 18+ requirement while your entered age is under 18.':
@@ -1333,6 +1335,7 @@ const PL_RULE_ID_LABELS = {
   MISSING_USER_GPA: 'Brakuje Twojej średniej',
   SCHOLARSHIP_AGE_18_PLUS: 'Wymóg 18+',
   SCHOLARSHIP_HIGH_SCHOOL_ONLY: 'Stypendium dla uczniów',
+  SCHOLARSHIP_STUDENT_ONLY: 'Stypendium dla uczniów/studentów',
   SCHOLARSHIP_UNIVERSITY_ONLY: 'Stypendium dla studentów',
 };
 
@@ -1371,6 +1374,7 @@ const EN_RULE_ID_LABELS = {
   MISSING_USER_GPA: 'Missing your GPA',
   SCHOLARSHIP_AGE_18_PLUS: '18+ requirement',
   SCHOLARSHIP_HIGH_SCHOOL_ONLY: 'Scholarship for high school pupils',
+  SCHOLARSHIP_STUDENT_ONLY: 'Scholarship for pupils or students',
   SCHOLARSHIP_UNIVERSITY_ONLY: 'Scholarship for university students',
 };
 
