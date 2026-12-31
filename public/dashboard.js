@@ -270,6 +270,7 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
   let pagination = null;
   let pageStatus = null;
   let filterEmpty = null;
+  let searchRequestId = 0;
 
   function getVisibleResults() {
     return filterSearchResults(currentResults, { hideArticlesOrInfo });
@@ -355,17 +356,34 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     if (filterEmpty) filterEmpty.hidden = visibleResults.length > 0;
     updatePagination();
     updateResultStatus();
+    const list = resultsContainer.querySelector('.dashboard-search-list');
+    if (list) {
+      if (totalPages <= 1) {
+        list.style.minHeight = '';
+      } else {
+        // Reserve the tallest rendered page so a shorter last page cannot
+        // clamp the browser scroll position when the results change.
+        const height = list.getBoundingClientRect().height;
+        const currentMinHeight = Number.parseFloat(list.style.minHeight) || 0;
+        list.style.minHeight = `${Math.max(currentMinHeight, height)}px`;
+      }
+    }
   }
 
   function goToPage(page) {
     const totalPages = Math.ceil(getVisibleResults().length / resultsPerPage);
     if (page < 1 || page > totalPages || page === currentPage) return;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
     currentPage = page;
     renderPage();
     const firstVisible = renderedItems.find(({ item }) => !item.hidden)?.item;
     const firstControl = firstVisible?.querySelector('a, button');
-    firstVisible?.scrollIntoView({ block: 'start' });
     firstControl?.focus({ preventScroll: true });
+    // Keep the user's reading position when cards change between pages.
+    if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
+      window.scrollTo({ top: scrollY, left: scrollX, behavior: 'instant' });
+    }
   }
 
   function renderResults(results) {
@@ -473,15 +491,34 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     renderPage();
   }
 
+  function resetSearch() {
+    // Invalidate an in-flight request so an old response cannot restore results.
+    searchRequestId += 1;
+    currentResults = [];
+    currentPage = 1;
+    hideArticlesOrInfo = false;
+    renderedItems = [];
+    pagination = null;
+    pageStatus = null;
+    filterEmpty = null;
+    queryInput.value = '';
+    clear(resultsContainer);
+    resultsContainer.hidden = true;
+    submit.disabled = false;
+    setStatus(status, '');
+  }
+
   document.addEventListener('termslint:language', updatePaginationTranslations);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const query = queryInput.value.trim();
     if (!query) {
+      resetSearch();
       setStatus(status, tr('enterSearchQuery'), 'error');
       return;
     }
+    const requestId = ++searchRequestId;
 
     submit.disabled = true;
     currentResults = [];
@@ -498,16 +535,20 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       const response = searchMode === 'job'
         ? { results: await requestJobOffers(query) }
         : await requestWebSearch(query, searchMode);
+      if (requestId !== searchRequestId) return;
       renderResults(response.results);
     } catch (error) {
+      if (requestId !== searchRequestId) return;
       const message = error.message || tr('couldNotSearchWeb');
       setStatus(status, message, 'error');
       // A provider challenge must not make the local text workflow unavailable.
       showManualTextRecovery(resultsContainer, { sourceModule, textFieldId, message });
     } finally {
-      submit.disabled = false;
+      if (requestId === searchRequestId) submit.disabled = false;
     }
   });
+
+  return { clear: resetSearch };
 }
 
 // Module tabs keep the original offer-review app intact while exposing the
@@ -553,6 +594,7 @@ for (const button of document.querySelectorAll('[data-open-module]')) {
 let fetchedText = '';
 let fetchedSource = { sourceMode: 'live', sourceUrl: null, fetchedAt: null };
 let scholarshipSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
+let clearScholarshipSearch = () => {};
 let currentScholarshipResult = null;
 let currentScholarshipErrors = null;
 let currentGradbuddyData = null;
@@ -1013,7 +1055,7 @@ byId('scholarship-form').addEventListener('submit', (event) => {
 
 byId('scholarship-clear').addEventListener('click', () => {
   byId('scholarship-form').reset();
-  setSourceMethod('scholarships', 'text');
+  clearScholarshipSearch();
   scholarshipSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
   currentScholarshipResult = null;
   currentScholarshipErrors = null;
@@ -1594,7 +1636,7 @@ setupWebSearch({
   loadedMessage: 'Text loaded into Job Offers. Click Run check to review it.',
 });
 
-setupWebSearch({
+const scholarshipSearch = setupWebSearch({
   formId: 'scholarship-search-form',
   queryId: 'scholarship-search-query',
   statusId: 'scholarship-search-status',
@@ -1609,6 +1651,8 @@ setupWebSearch({
   }),
   loadedMessage: 'Add your context and evaluate the scholarship.',
 });
+clearScholarshipSearch = scholarshipSearch?.clear || (() => {});
+byId('scholarship-search-clear')?.addEventListener('click', clearScholarshipSearch);
 
 document.addEventListener('termslint:language', () => {
   if (currentScholarshipResult) {

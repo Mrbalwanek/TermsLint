@@ -367,6 +367,7 @@ Object.assign(TRANSLATIONS.en, {
   sourceSearchQueryLabel: 'Search query',
   sourcePublicUrlLabel: 'Public URL',
   sourceSearchButton: 'Search',
+  clearSearchResults: 'Clear search results',
   sourceFetchLink: 'Fetch link',
   scholarshipTextLabel: 'Scholarship text',
 });
@@ -423,6 +424,7 @@ Object.assign(TRANSLATIONS.pl, {
   sourceSearchQueryLabel: 'Fraza wyszukiwania',
   sourcePublicUrlLabel: 'Publiczny URL',
   sourceSearchButton: 'Szukaj',
+  clearSearchResults: 'Wyczyść wyniki wyszukiwania',
   sourceFetchLink: 'Pobierz link',
   scholarshipTextLabel: 'Tekst stypendium',
 });

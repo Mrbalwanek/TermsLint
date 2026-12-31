@@ -377,6 +377,56 @@ test('scholarship deadline colors and clear action reset the whole form', async 
   await expect(page.locator('#scholarship-source-text')).toBeChecked();
 });
 
+test('scholarship clear removes search results without switching source', async ({ page }) => {
+  const results = [{
+    title: 'Scholarship result',
+    url: 'https://example.com/scholarship',
+    description: 'Synthetic scholarship search result.',
+    category: 'likely_listing',
+  }];
+  await page.route('**/api/search-web', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results, provider: 'test', searchType: 'scholarship' }),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('button[data-lang="pl"]').click();
+  await page.locator('#tab-scholarships').click();
+  const query = page.locator('#scholarship-search-query');
+  const search = page.locator('#scholarship-search-form button[type="submit"]');
+  const resultPanel = page.locator('#scholarship-search-results');
+  const searchStatus = page.locator('#scholarship-search-status');
+
+  await query.fill('stypendium');
+  await search.click();
+  await expect(resultPanel).toBeVisible();
+  await expect(resultPanel).toContainText('Scholarship result');
+  await page.locator('#scholarship-age').fill('20');
+  await page.locator('#scholarship-clear').click();
+
+  await expect(query).toHaveValue('');
+  await expect(resultPanel).toBeHidden();
+  expect(await resultPanel.textContent()).toBe('');
+  await expect(searchStatus).toHaveText('');
+  await expect(page.locator('#scholarship-source-search')).toBeChecked();
+  await expect(page.locator('#module-scholarships')).toBeVisible();
+  await expect(page.locator('#scholarship-age')).toHaveValue('');
+
+  await query.fill('stypendium');
+  await search.click();
+  await expect(resultPanel).toBeVisible();
+  await expect(page.locator('#scholarship-search-clear')).toHaveText('Wyczyść wyniki wyszukiwania');
+  await page.locator('#scholarship-search-clear').click();
+  await expect(query).toHaveValue('');
+  await expect(resultPanel).toBeHidden();
+  expect(await resultPanel.textContent()).toBe('');
+  await expect(searchStatus).toHaveText('');
+  await expect(page.locator('#scholarship-source-search')).toBeChecked();
+});
+
 test('college demo examples fill synthetic form values without submitting', async ({ page }) => {
   let gradbuddyCalls = 0;
   await page.route('**/api/gradbuddy-plan', async (route) => {
@@ -702,6 +752,41 @@ test('live fetch trimming notice and provider recovery remain available', async 
   await page.locator('#offer-search-form button[type="submit"]').click();
   await expect(page.locator('#offer-search-results')).toContainText('No job offers found');
   expect(searchCalls).toBe(1);
+});
+
+test('scholarship page changes keep the current scroll position', async ({ page }) => {
+  const results = Array.from({ length: 7 }, (_, index) => ({
+    title: `Scholarship ${index + 1}`,
+    url: `https://example.com/scholarship-${index + 1}`,
+    description: `Synthetic scholarship description ${index + 1}`,
+    category: 'likely_listing',
+  }));
+  await page.route('**/api/search-web', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results, provider: 'test', searchType: 'scholarship' }),
+    });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#tab-scholarships').click();
+  await page.locator('#scholarship-search-query').fill('stypendium');
+  await page.locator('#scholarship-search-form button[type="submit"]').click();
+  const pageStatus = page.locator('#scholarship-search-results .dashboard-search-page-status');
+  await expect(pageStatus).toHaveText('Page 1 / 3');
+
+  await page.evaluate(() => {
+    document.querySelector('#scholarship-search-results [data-page="3"]')
+      ?.scrollIntoView({ block: 'center' });
+  });
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  await page.locator('#scholarship-search-results [data-page="3"]').click();
+  await expect(pageStatus).toHaveText('Page 3 / 3');
+  const after = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
 });
 
 test('search results use three-card pages and the filter hides cards visually', async ({ page }) => {
