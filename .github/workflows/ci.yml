@@ -34,3 +34,6 @@ jobs:
 
       - name: Run UI accessibility tests
         run: npm run test:ui
+
+      - name: Build Vercel UI
+        run: npm run build:vercel
