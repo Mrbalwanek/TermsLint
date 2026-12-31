@@ -113,6 +113,18 @@
 }
 
 @media (min-width: 601px) {
+  #scholarship-form .dashboard-grid > label,
+  #scholarship-form .dashboard-grid > .dashboard-field {
+    grid-template-rows: 44px auto;
+  }
+
+  #scholarship-form .dashboard-grid > label > input,
+  #scholarship-form .dashboard-grid > label > select,
+  #scholarship-form .dashboard-grid > .dashboard-field > select {
+    height: 48px;
+    min-height: 48px;
+  }
+
   .dashboard-grid .field-help-popup {
     right: auto;
     left: 50%;
@@ -242,6 +254,36 @@
   margin-top: var(--space-1);
   color: var(--ink-soft);
   font-size: 12px;
+}
+
+.dashboard-summary-item--ok {
+  border-color: var(--ok-line);
+  background: var(--ok-bg);
+}
+
+.dashboard-summary-item--review {
+  border-color: var(--review-line);
+  background: var(--review-bg);
+}
+
+.dashboard-summary-item--flag {
+  border-color: var(--flag-line);
+  background: var(--flag-bg);
+}
+
+.dashboard-summary-item--ok strong,
+.dashboard-summary-item--ok span {
+  color: var(--ok-text);
+}
+
+.dashboard-summary-item--review strong,
+.dashboard-summary-item--review span {
+  color: var(--review-text);
+}
+
+.dashboard-summary-item--flag strong,
+.dashboard-summary-item--flag span {
+  color: var(--flag-text);
 }
 
 .dashboard-flag {

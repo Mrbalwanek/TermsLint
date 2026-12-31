@@ -37,6 +37,7 @@ test('dashboard exposes three simple tabs and hides technical board controls', (
     'id="scholarship-search-form"',
     'id="scholarship-search-results"',
     'id="scholarship-form"',
+    'id="scholarship-clear"',
     'id="gradbuddy-form"',
     'id="gradbuddy-details-content"',
     'Augsburg University',

@@ -284,20 +284,97 @@ test('scholarship demo examples are collapsed and fill synthetic review cases', 
   await expect(page.locator('[data-scholarship-sample="complete"]')).toBeHidden();
   await openDemoExamples(page, 'scholarships');
 
+  const statusTile = page.locator('[data-scholarship-summary="status"]');
   await page.locator('[data-scholarship-sample="complete"]').click();
   await expect(page.locator('#scholarship-text')).toHaveValue(/^DEMO —/);
   await page.locator('#scholarship-form button[type="submit"]').click();
   await expect(page.locator('#scholarship-result')).toContainText('No flags found');
+  await expect(statusTile).toHaveClass(/dashboard-summary-item--ok/);
 
   await page.locator('[data-scholarship-sample="incomplete"]').click();
   await page.locator('#scholarship-form button[type="submit"]').click();
   await expect(page.locator('#scholarship-result')).toContainText('Needs review');
   await expect(page.locator('#scholarship-result')).toContainText('Missing application deadline');
+  await expect(statusTile).toHaveClass(/dashboard-summary-item--flag/);
 
   await page.locator('[data-scholarship-sample="gpaBelow"]').click();
   await page.locator('#scholarship-form button[type="submit"]').click();
   await expect(page.locator('#scholarship-result')).toContainText('Issues found');
   await expect(page.locator('#scholarship-result')).toContainText('GPA below requirement');
+  await expect(statusTile).toHaveClass(/dashboard-summary-item--flag/);
+});
+
+test('scholarship context controls align when the payout label wraps', async ({ page }) => {
+  await page.setViewportSize({ width: 1532, height: 900 });
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('button[data-lang="pl"]').click();
+  await page.locator('#tab-scholarships').click();
+  await page.locator('label[for="scholarship-source-text"]').click();
+
+  const geometry = await page.evaluate(() => [
+    'scholarship-today',
+    'scholarship-age',
+    'scholarship-gpa',
+    'scholarship-education',
+    'scholarship-months',
+  ].map((id) => {
+    const rect = document.getElementById(id).getBoundingClientRect();
+    return { id, top: rect.top, height: rect.height };
+  }));
+  const tops = geometry.map(({ top }) => top);
+  const heights = geometry.map(({ height }) => height);
+  expect(Math.max(...tops) - Math.min(...tops), JSON.stringify(geometry)).toBeLessThanOrEqual(1);
+  expect(Math.max(...heights) - Math.min(...heights), JSON.stringify(geometry)).toBeLessThanOrEqual(1);
+});
+
+test('scholarship deadline colors and clear action reset the whole form', async ({ page }) => {
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('button[data-lang="pl"]').click();
+  const initialToday = await page.locator('#scholarship-today').inputValue();
+  await page.locator('#tab-scholarships').click();
+  await page.locator('label[for="scholarship-source-text"]').click();
+  await openDemoExamples(page, 'scholarships');
+  await page.locator('[data-scholarship-sample="complete"]').click();
+
+  const daysLeftTile = page.locator('[data-scholarship-summary="days-left"]');
+  const statusTile = page.locator('[data-scholarship-summary="status"]');
+  const submit = page.locator('#scholarship-form button[type="submit"]');
+
+  await page.locator('#scholarship-today').fill('2027-01-24');
+  await submit.click();
+  await expect(daysLeftTile).toHaveClass(/dashboard-summary-item--review/);
+  await expect(daysLeftTile).toContainText('7');
+  await expect(statusTile).toHaveClass(/dashboard-summary-item--flag/);
+  await expect(statusTile).toContainText('Wymaga weryfikacji');
+
+  await page.locator('#scholarship-today').fill('2027-01-23');
+  await submit.click();
+  await expect(daysLeftTile).not.toHaveClass(/dashboard-summary-item--(?:review|flag)/);
+  await expect(daysLeftTile).toContainText('8');
+  await expect(statusTile).toHaveClass(/dashboard-summary-item--ok/);
+  await expect(statusTile).toContainText('Brak wykrytych flag');
+
+  await page.locator('#scholarship-today').fill('2027-02-01');
+  await submit.click();
+  await expect(daysLeftTile).toHaveClass(/dashboard-summary-item--flag/);
+  await expect(daysLeftTile).toContainText('-1');
+  await expect(statusTile).toHaveClass(/dashboard-summary-item--flag/);
+  await expect(statusTile).toContainText('Wykryto problemy');
+
+  await expect(page.locator('#scholarship-clear')).toHaveText('Wyczyść');
+  await page.locator('#scholarship-clear').click();
+  await expect(page.locator('#scholarship-result')).toBeHidden();
+  expect(await page.locator('#scholarship-result').textContent()).toBe('');
+  await expect(page.locator('#scholarship-status')).toHaveText('');
+  await expect(page.locator('#scholarship-text')).toHaveValue('');
+  await expect(page.locator('#scholarship-age')).toHaveValue('');
+  await expect(page.locator('#scholarship-gpa')).toHaveValue('');
+  await expect(page.locator('#scholarship-education')).toHaveValue('unknown');
+  await expect(page.locator('#scholarship-months')).toHaveValue('none');
+  await expect(page.locator('#scholarship-custom-months-field')).toBeHidden();
+  await expect(page.locator('#scholarship-months-custom')).toBeDisabled();
+  await expect(page.locator('#scholarship-today')).toHaveValue(initialToday);
+  await expect(page.locator('#scholarship-source-text')).toBeChecked();
 });
 
 test('college demo examples fill synthetic form values without submitting', async ({ page }) => {

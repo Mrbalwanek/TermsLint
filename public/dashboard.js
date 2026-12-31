@@ -872,16 +872,29 @@ function renderScholarship(result, updateStatus = true) {
   scholarshipResult.appendChild(title);
 
   const summary = make('div', 'dashboard-summary');
+  const daysLeft = result.deadlineSummary?.daysLeft;
+  const hasFiniteDaysLeft = typeof daysLeft === 'number' && Number.isFinite(daysLeft);
+  const deadlineTone = !hasFiniteDaysLeft
+    ? ''
+    : daysLeft < 0 ? 'flag' : daysLeft <= 7 ? 'review' : '';
+  const statusTone = result.status === 'no_flags_found'
+    ? 'ok'
+    : result.status === 'needs_review' || result.status === 'red_flags' ? 'flag' : '';
   const summaryItems = [
-    ['Status', result.status],
-    ['Next deadline', result.deadlineSummary?.nextDeadline || 'Not found'],
-    ['Days left', result.deadlineSummary?.daysLeft ?? '—'],
-    ['Missing context', result.missingFields.length
-      ? result.missingFields.map((field) => translateDashboardText(field)).join(', ')
-      : 'None'],
+    { key: 'status', label: 'Status', value: result.status, tone: statusTone },
+    { key: 'deadline', label: 'Next deadline', value: result.deadlineSummary?.nextDeadline || 'Not found' },
+    { key: 'days-left', label: 'Days left', value: daysLeft ?? '—', tone: deadlineTone },
+    {
+      key: 'missing-context',
+      label: 'Missing context',
+      value: result.missingFields.length
+        ? result.missingFields.map((field) => translateDashboardText(field)).join(', ')
+        : 'None',
+    },
   ];
-  for (const [label, value] of summaryItems) {
-    const item = make('div', 'dashboard-summary-item');
+  for (const { key, label, value, tone } of summaryItems) {
+    const item = make('div', `dashboard-summary-item${tone ? ` dashboard-summary-item--${tone}` : ''}`);
+    item.dataset.scholarshipSummary = key;
     item.appendChild(make('strong', null, label));
     item.appendChild(make('span', null, value));
     summary.appendChild(item);
@@ -993,6 +1006,19 @@ byId('scholarship-form').addEventListener('submit', (event) => {
     scholarshipResult.hidden = true;
     setStatus(scholarshipStatus, error.message || 'Could not evaluate the scholarship.', 'error');
   }
+});
+
+byId('scholarship-clear').addEventListener('click', () => {
+  byId('scholarship-form').reset();
+  setSourceMethod('scholarships', 'text');
+  scholarshipSource = { sourceMode: 'pasted', sourceUrl: null, fetchedAt: null };
+  currentScholarshipResult = null;
+  currentScholarshipErrors = null;
+  byId('scholarship-today').value = localIsoDate();
+  updatePayoutPeriodField();
+  clear(scholarshipResult);
+  scholarshipResult.hidden = true;
+  setStatus(scholarshipStatus, '');
 });
 
 const gradbuddyForm = byId('gradbuddy-form');
