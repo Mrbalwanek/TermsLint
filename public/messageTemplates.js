@@ -78,6 +78,10 @@ const QUESTION_TEMPLATES = {
     pl: 'Czy mogą Państwo potwierdzić datę rozpoczęcia pracy i stawkę obowiązującą w tym okresie?',
     en: 'Could you confirm the work start date and the rate applicable for this period?',
   },
+  WORK_DATE_PERIOD_REVIEW: {
+    pl: 'Czy mogą Państwo potwierdzić dokładną datę rozpoczęcia pracy oraz obowiązywanie podanych warunków od tej daty?',
+    en: 'Could you confirm the exact work start date and that the listed terms apply from that date?',
+  },
 };
 
 export function generateEmployerMessage(flags = [], lang = 'en') {

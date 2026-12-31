@@ -64,6 +64,19 @@ test('employer message generator defaults to EN and covers unsupported combinati
   assert.doesNotMatch(message.text, /fraud|scam|illegal/i);
 });
 
+test('employer message asks for an exact work start date in EN and PL', () => {
+  const flags = [{ ruleId: 'WORK_DATE_PERIOD_REVIEW' }, { ruleId: 'WORK_DATE_PERIOD_REVIEW' }];
+  const pl = generateEmployerMessage(flags, 'pl');
+  assert.equal(pl.questions.length, 1);
+  assert.match(pl.questions[0], /dokładną datę rozpoczęcia pracy/);
+  assert.match(pl.text, /1\. Czy mogą Państwo potwierdzić/);
+
+  const en = generateEmployerMessage(flags, 'en');
+  assert.equal(en.questions.length, 1);
+  assert.match(en.questions[0], /exact work start date/);
+  assert.match(en.text, /1\. Could you confirm/);
+});
+
 test('offer storage does nothing when saveEnabled is false and clears cleanly when true', () => {
   const storage = createOfferStorage(memoryStorage());
   const sample = { id: '1', label: 'Cafe', status: 'needs_review', contractType: 'zlecenie', payType: 'hourly', payMin: 31.4, payMax: 31.4, grossNetExplicit: 'gross', redFlagCount: 0, reviewFlagCount: 1, zusStatus: 'exempt_if_conditions_met', pitStatus: 'exempt_if_conditions_met' };
