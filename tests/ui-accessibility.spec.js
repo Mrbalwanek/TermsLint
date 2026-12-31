@@ -164,7 +164,12 @@ test('generated report, quote lens, and filters pass axe', async ({ page }) => {
   await expect(parsedFields).toBeVisible();
   await expect(parsedFields.locator('table')).toBeVisible();
   await expect(parsedFields).toContainText('null');
+  await expect(parsedFields).toContainText('Age requirement in offer');
+  await expect(parsedFields).toContainText('18+');
   await expect(parsedFields.locator('summary')).toHaveCount(0);
+  const employerMessage = page.locator('#employer-message textarea');
+  await expect(employerMessage).toBeVisible();
+  expect(await employerMessage.inputValue()).toContain('Hello');
   await page.addScriptTag({ content: axeSource });
   expect(await scanForViolations(page), 'generated report violations').toEqual([]);
 
@@ -178,7 +183,40 @@ test('generated report, quote lens, and filters pass axe', async ({ page }) => {
 
   await page.locator('button[data-lang="pl"]').click();
   await expect(page.locator('.parsed-fields .section-label')).toHaveText('Rozpoznane i efektywne pola');
+  await expect(parsedFields).toContainText('Wymóg wieku w ogłoszeniu');
+  expect(await employerMessage.inputValue()).toContain('Dzień dobry');
   expect(await scanForViolations(page), 'Polish report violations').toEqual([]);
+});
+
+test('help icons stay out of copied labels and wrapped form controls align', async ({ page }) => {
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('button[data-lang="pl"]').click();
+
+  const label = page.locator('label[for="workStartPeriod"]');
+  const row = label.locator('xpath=..');
+  const helpButton = row.locator('.field-help-button');
+  expect(await helpButton.textContent()).toBe('');
+  await expect(helpButton).toHaveAttribute('aria-label', 'Pokaż wyjaśnienie tego pola');
+  expect(await row.innerText()).not.toContain('??');
+
+  await page.locator('#offer-form > details').first().locator('summary').click();
+  const rowDeltas = await page.evaluate(() => {
+    const grid = document.querySelector('#offer-form > details .form-grid');
+    const rows = new Map();
+    for (const field of grid.children) {
+      if (field.hidden) continue;
+      const control = field.querySelector(':scope > .control');
+      if (!control) continue;
+      const key = field.offsetTop;
+      if (!rows.has(key)) rows.set(key, []);
+      rows.get(key).push(control.getBoundingClientRect().top);
+    }
+    return [...rows.values()]
+      .filter((positions) => positions.length > 1)
+      .map((positions) => Math.max(...positions) - Math.min(...positions));
+  });
+  expect(rowDeltas.length).toBeGreaterThan(0);
+  expect(rowDeltas.every((delta) => delta <= 1)).toBe(true);
 });
 
 test('Polish header and help popup stay inside narrow viewports', async ({ page }) => {
@@ -221,6 +259,8 @@ test('synthetic examples show unknown and needs_review outcomes instead of only 
   await page.locator('#offer-form button[type="submit"]').click();
   await expect(page.locator('.status-banner--needs_review')).toBeVisible();
   await expect(page.locator('#results')).toContainText('Missing contract type');
+  await expect(page.locator('.parsed-fields')).toContainText('Age requirement in offer');
+  await expect(page.locator('.parsed-fields')).toContainText('Not provided');
   await expect(page.locator('.summary-status')).toHaveText(['Unknown', 'Unknown']);
 
   await page.locator('[data-sample="minor"]').click();

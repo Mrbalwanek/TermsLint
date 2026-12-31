@@ -290,6 +290,12 @@ input[type='radio']:focus-visible {
   font-weight: 600;
 }
 
+/* Keep the visible help icon out of copied text; its accessible name comes
+   from the localized aria-label on the button. */
+.field-help-button::before {
+  content: '?';
+}
+
 .offer-textarea {
   display: block;
   width: 100%;
@@ -344,6 +350,15 @@ input[type='radio']:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
+}
+
+/* In multi-column layouts, reserve two label lines so wrapped labels do not
+   push only some selects out of alignment with the rest of their row. */
+@media (min-width: 801px) {
+  .form-grid .field-label,
+  .form-grid .field-label-row {
+    min-height: 36px;
+  }
 }
 
 .control {

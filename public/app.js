@@ -315,7 +315,7 @@ function initFieldHelp() {
     label.replaceWith(row);
     row.appendChild(label);
 
-    const button = el('button', 'field-help-button', '?');
+    const button = el('button', 'field-help-button');
     button.type = 'button';
     button.dataset.langAria = 'fieldHelpAria';
     button.setAttribute('aria-controls', `field-help-${fieldId}`);
@@ -841,6 +841,9 @@ function renderResult(result, preserveBoard = false) {
   const table = el('table', 'kv-table');
   const offer = result.effectiveOffer;
   const workDateContext = result.workDateContext;
+  const ageRequirement = result.parsed?.matchedPhrases?.find(
+    (phrase) => phrase.tag === 'age_min_restriction',
+  );
   const workDateValue = workDateContext?.mode === 'exact'
     ? (workDateContext.date || '—')
     : workDateContext?.range
@@ -848,6 +851,7 @@ function renderResult(result, preserveBoard = false) {
       : tr('workStartNotSure');
   const rows = [
     [tr('workStartPeriodValueLabel'), workDateValue],
+    [tr('ageRequirementLabel'), ageRequirement?.quote || tr('notProvided')],
     [tr('contractTypeLabel'), localized(offer.contractType)],
     [tr('payTypeLabel'), localized(offer.payType)],
     [tr('fieldPay'), formatPay(offer)],
