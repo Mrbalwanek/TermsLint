@@ -279,7 +279,9 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
   function updateResultStatus() {
     const visibleResults = getVisibleResults();
     if (visibleResults.length) {
-      setStatus(status, tr('resultCount', { count: visibleResults.length }), 'success');
+      const hasLoadableResults = visibleResults.some((result) => result.category !== 'search_list');
+      const messageKey = hasLoadableResults ? 'resultCount' : 'resultCountSearchList';
+      setStatus(status, tr(messageKey, { count: visibleResults.length }), 'success');
     } else {
       setStatus(status, currentResults.length ? tr('noVisibleResults') : emptyMessage, '');
     }
@@ -403,7 +405,11 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
 
     const list = make('ul', 'dashboard-search-list');
     for (const result of results) {
-      const item = make('li', 'dashboard-search-result');
+      const isSearchList = result.category === 'search_list';
+      const item = make(
+        'li',
+        `dashboard-search-result${isSearchList ? ' dashboard-search-result--search_list' : ''}`,
+      );
       const titleLink = makeHttpsLink(result.url, result.title, true);
       item.appendChild(titleLink || makeRaw('strong', null, result.title));
       if (result.category) {
@@ -425,10 +431,20 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
           formatSearchResultDescription(result.description),
         ));
       }
-      if (result.category === 'search_list') {
+      if (isSearchList) {
         const hint = make('p', 'dashboard-search-list-hint', tr('searchListHint'));
         hint.dataset.langText = 'searchListHint';
         item.appendChild(hint);
+        // A search list contains many offers. Never load it as one offer;
+        // the only action is to open it and choose a specific listing.
+        const openLink = makeOpenPageLink(result.url, tr('searchListOpen'));
+        if (openLink) {
+          openLink.dataset.langText = 'searchListOpen';
+          item.appendChild(openLink);
+        }
+        list.appendChild(item);
+        renderedItems.push({ item, result });
+        continue;
       }
 
       const loadButton = make('button', 'btn btn-secondary', tr('loadAndCheck'));

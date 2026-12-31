@@ -908,18 +908,68 @@ test('search cards trim descriptions and explain search list pages', async ({ pa
   const cards = page.locator('#offer-search-results .dashboard-search-result');
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toContainText('Student offer');
-  await expect(cards.nth(1).locator('.result-category')).toHaveText('Aggregator / search list');
-  await expect(cards.nth(1).locator('.dashboard-search-list-hint')).toHaveText(
-    'Open the page, choose one specific offer, and paste its link or text.',
+  await expect(cards.nth(1)).toHaveClass(/dashboard-search-result--search_list/);
+  await expect(cards.nth(1).locator('.result-category')).toHaveText(
+    'Multiple offers on one page — not a single offer',
   );
+  await expect(cards.nth(1).locator('.dashboard-search-list-hint')).toHaveText(
+    'Do not load this page as one offer. Open it, choose one specific offer, then paste that offer’s link or text.',
+  );
+  await expect(cards.nth(1).getByRole('button', { name: 'Load & check', exact: true })).toHaveCount(0);
+  await expect(cards.nth(1).getByRole('link', { name: 'Open page & choose one offer', exact: true })).toBeVisible();
+  await expect(cards.nth(0).getByRole('button', { name: 'Load & check', exact: true })).toBeVisible();
 
   const descriptionText = await cards.nth(0).locator('.dashboard-search-result-description').textContent();
   expect(descriptionText).toBe(`${'x'.repeat(217)}...`);
   expect(descriptionText.length).toBe(220);
 
   await page.locator('button[data-lang="pl"]').click();
-  await expect(cards.nth(1).locator('.result-category')).toHaveText('Strona zbiorcza z wieloma ofertami');
-  await expect(cards.nth(1).locator('.dashboard-search-list-hint')).toHaveText(
-    'Otwórz stronę, wybierz 1 konkretne ogłoszenie i wklej jego link lub tekst.',
+  await expect(cards.nth(1).locator('.result-category')).toHaveText(
+    'Strona zbiorcza — wiele ofert, nie jedna oferta',
   );
+  await expect(cards.nth(1).locator('.dashboard-search-list-hint')).toHaveText(
+    'Nie ładuj tej strony jako jednej oferty. Otwórz ją, wybierz jedno konkretne ogłoszenie, a potem wklej link lub tekst tej oferty.',
+  );
+  await expect(cards.nth(1).getByRole('button', { name: 'Załaduj i sprawdź', exact: true })).toHaveCount(0);
+  await expect(cards.nth(1).getByRole('link', { name: 'Otwórz stronę i wybierz jedną ofertę', exact: true })).toBeVisible();
+});
+
+test('search-list-only results never offer to load them as one offer', async ({ page }) => {
+  let fetchCalls = 0;
+  const results = [{
+    title: 'Wyniki wyszukiwania – wiele ofert',
+    url: 'https://pl.jooble.org/jobs/warszawa',
+    description: 'Zbiorcza lista ofert',
+    category: 'search_list',
+  }];
+  await page.route('**/api/search-web', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results }),
+    });
+  });
+  await page.route('**/api/fetch-url', async (route) => {
+    fetchCalls += 1;
+    await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#offer-search-query').fill('praca warszawa');
+  await page.locator('#offer-search-form button[type="submit"]').click();
+
+  const card = page.locator('#offer-search-results .dashboard-search-result');
+  await expect(card).toBeVisible();
+  await expect(page.locator('#offer-search-status')).toHaveText(
+    '1 search-list result(s). Open a page and choose one specific offer.',
+  );
+  await expect(card.getByRole('button', { name: 'Load & check', exact: true })).toHaveCount(0);
+  await expect(card.getByRole('link', { name: 'Open page & choose one offer', exact: true })).toBeVisible();
+  expect(fetchCalls).toBe(0);
+
+  await page.locator('button[data-lang="pl"]').click();
+  await expect(page.locator('#offer-search-status')).toHaveText(
+    '1 wynik(ów) na stronach zbiorczych. Otwórz stronę i wybierz jedną ofertę.',
+  );
+  await expect(card.getByRole('button', { name: 'Załaduj i sprawdź', exact: true })).toHaveCount(0);
 });

@@ -768,6 +768,25 @@
   color: #23633d;
 }
 
+.dashboard-search-result--search_list {
+  border-color: var(--review-line);
+  border-left: 4px solid var(--review-text);
+  background: var(--review-bg);
+}
+
+.result-category--search_list {
+  background: var(--review-bg);
+  color: var(--review-text);
+  font-weight: 700;
+}
+
+.dashboard-search-result .dashboard-search-list-hint {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--review-text);
+  color: var(--review-text);
+  font-weight: 600;
+}
+
 .dashboard-fetch-error {
   display: grid;
   gap: var(--space-2);
