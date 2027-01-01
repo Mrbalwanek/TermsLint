@@ -236,7 +236,7 @@ test('POST /api/search-web returns direct and fallback job offers in offers mode
       };
     },
   }, async (baseUrl) => {
-    const res = await postSearchJson(baseUrl, { query: 'student zlecenie', mode: 'offers' });
+    const res = await postSearchJson(baseUrl, { query: 'Student Zlecenie', mode: 'offers' });
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.provider, 'pracuj-pl');

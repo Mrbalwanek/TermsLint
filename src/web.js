@@ -284,14 +284,28 @@ const JOB_LISTING_PATH = /\/(?:oferta|oferty|praca|jobs?|vacanc(?:y|ies))(?:\/|$
 const JOB_LISTING_TEXT = /oferta pracy|ofert pracy|job offer|vacancy|umowa zlecenie|umowa o pracę|wynagrodzenie|aplikuj|brutto/i;
 const SCHOLARSHIP_TEXT = /stypend|scholarship|regulations|regulamin|wniosek|application|\.pdf(?:\?|$)|\/aktualnosci\//i;
 const SCHOLARSHIP_DOCUMENT_URL = /\.pdf(?:$|[?#])|\/aktualnosci\//i;
-const SEARCH_LIST_TITLE = /aktualne oferty(?:\s+pracy)?|oferty pracy|lista ofert|lista wyników|wyniki wyszukiwania|current job openings?|latest job openings?|job search results?|search results?\s+for|job openings?\s+(?:in|for)|jobs?\s+in\s+[a-z]/i;
+const SEARCH_LIST_TITLE = /aktualne oferty(?:\s+pracy)?|ofert(?:y)?\s+pracy|lista ofert|lista wyników|wyniki wyszukiwania|current job openings?|latest job openings?|job search results?|search results?\s+for|job openings?\s+(?:in|for)|jobs?\s+in\s+[a-z]|job offers?\s+(?:in|for)/i;
+const SEARCH_LIST_TEXT = /(?:\b\d[\d\s.,]*\s*(?:aktualnych\s+|dost[eę]pnych\s+)?ofert(?:y)?\s+pracy\b)|(?:\b(?:strona zbiorcza|wiele ofert|wiele ogłoszeń|lista ofert)\b)/i;
 const SEARCH_LIST_CATEGORY_PATH = /\/(?:kategoria|kategoria-pracy|category|oferty-pracy)(?:\/|$)/i;
-const CONCRETE_OFFER_ID = /\d{3,}|cid\d*|id[a-z0-9]*\d|oferta,|vacancy-|job-/i;
+const SEARCH_LIST_PATH = /\/(?:jobs?|vacancies|praca|oferty)(?:-miasto)?(?:\/|$)|\/praca-(?:raz-w-tygodniu|job-offers)(?:\/|$)/i;
+// A location can contain a salary such as 16.000-20.000. Only a numeric
+// path segment at the end, or an explicit offer marker, is a concrete ID.
+const CONCRETE_OFFER_ID = /(?:oferta,|cid\d+|(?:^|\/)(?:vacancy-|job-|id[a-z0-9]*\d)|\/\d{3,}$)/i;
+const CONCRETE_OFFER_QUERY = /[?&](?:jk|offerId|offer_id|id)=[a-z0-9-]+/i;
 const SEARCH_RESULT_CATEGORY_ORDER = {
   likely_listing: 0,
   search_list: 1,
   article_or_info: 2,
 };
+
+function hasConcreteOfferId(url) {
+  try {
+    const parsed = new URL(url);
+    return CONCRETE_OFFER_ID.test(parsed.pathname) || CONCRETE_OFFER_QUERY.test(parsed.search);
+  } catch {
+    return CONCRETE_OFFER_ID.test(url);
+  }
+}
 
 function isJoobleUrl(url) {
   try {
@@ -308,20 +322,34 @@ function isSearchListUrl(url) {
   } catch {
     return /\/(?:jobs?|praca)(?:\/)?\?/i.test(url);
   }
+  if (hasConcreteOfferId(url)) return false;
   const path = parsed.pathname.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
   const segments = path.split('/').filter(Boolean);
   const root = segments[0] || '';
+  if (root === 'job' && segments.length === 1 && !parsed.search) return false;
+  if (SEARCH_LIST_CATEGORY_PATH.test(path) || SEARCH_LIST_PATH.test(path)) return true;
+  if (/(^|\.)oferty\.praca\.gov\.pl$/.test(host)) return true;
+  if (/(^|\.)praca\.gov\.pl$/.test(host) && /\/oferta-pracy(?:\/|$)/.test(path)) return true;
+  if (host === 'infopraca.pl' && path === '/') return true;
+  if (/(^|\.)randstad\.pl$/.test(host) && /\/znajdz-prace\//.test(path)) return true;
+  if (/(^|\.)indeed\.com$/.test(host) && /\/(?:praca|l-|jobs?)/i.test(path)) return true;
   if (['job', 'jobs', 'praca', 'oferty'].includes(root)) {
     if (segments.length === 1) return root !== 'job' || Boolean(parsed.search);
-    return !CONCRETE_OFFER_ID.test(segments[segments.length - 1]);
+    return true;
   }
-  return SEARCH_LIST_CATEGORY_PATH.test(path) && !CONCRETE_OFFER_ID.test(path);
+  return false;
 }
 
 function isSearchListResult(item) {
   const title = typeof item.title === 'string' ? item.title : '';
+  const description = typeof item.description === 'string' ? item.description : '';
   const url = typeof item.url === 'string' ? item.url : '';
-  return isJoobleUrl(url) || SEARCH_LIST_TITLE.test(title) || isSearchListUrl(url);
+  if (hasConcreteOfferId(url)) return false;
+  return isJoobleUrl(url)
+    || SEARCH_LIST_TITLE.test(title)
+    || SEARCH_LIST_TEXT.test(`${title} ${description}`)
+    || isSearchListUrl(url);
 }
 
 export function buildJobSearchQuery(query) {

@@ -672,7 +672,11 @@ async function readLimitedText(response, maxBytes, errorCode) {
 }
 
 async function searchPracujOffers(query, fetchImpl, timeoutMs) {
-  const searchUrl = `${PRACUJ_SEARCH_BASE_URL}${encodeURIComponent(query)};kw`;
+  // Pracuj.pl canonicalizes query casing with a 301 redirect. Request the
+  // lowercase form directly so location queries do not fall back to a general
+  // search index instead of returning concrete offer cards.
+  const pracujQuery = String(query).trim().toLowerCase();
+  const searchUrl = `${PRACUJ_SEARCH_BASE_URL}${encodeURIComponent(pracujQuery)};kw`;
   const response = await fetchImpl(searchUrl, {
     headers: {
       Accept: 'text/html,application/xhtml+xml',

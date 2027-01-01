@@ -217,6 +217,63 @@ test('job classification labels search lists below individual offers', () => {
     url: 'https://jooble.pl/praca',
     description: '',
   }], 'job')[0].category, 'search_list');
+
+  const marketplacePages = [
+    {
+      title: 'Praca IT w Warszawie - oferty Styczeń 2027',
+      url: 'https://bulldogjob.pl/companies/jobs/s/city,Warszawa',
+      description: '',
+    },
+    {
+      title: 'Praca Warszawa - 25555 ofert pracy w Warszawie',
+      url: 'https://www.nuzle.pl/warszawa.html',
+      description: '',
+    },
+    {
+      title: 'Praca Warszawa, Polska - 738 ofert pracy',
+      url: 'https://www.crawljobs.com/pl/praca-miasto/pl/warszawa',
+      description: '',
+    },
+    {
+      title: 'Praca w mieście Warszawa - WorkOpus',
+      url: 'https://workopus.com.pl/pl/praca/miasto/warszawa',
+      description: 'Na tej stronie znajdziesz 3 aktualnych ofert pracy',
+    },
+    {
+      title: 'Praca w Warszawie',
+      url: 'https://flagma.pl/vacancies/warszawa/',
+      description: '108 868 ofert pracy',
+    },
+    {
+      title: 'Praca Raz W Tygodniu - Warszawa | Grudzień 2026',
+      url: 'https://megapraca.pl/praca-raz-w-tygodniu/warszawa',
+      description: '392 dostępnych ofert pracy',
+    },
+    {
+      title: 'Praca Job Offers - Warszawa | Grudzień 2026 | Pilne Oferty',
+      url: 'https://megapraca.pl/praca-job-offers/warszawa',
+      description: '31 dostępnych ofert pracy',
+    },
+    {
+      title: 'Praca warszawa (zarobki na poziomie 16.000-20.000 ...',
+      url: 'https://www.pracuj.pl/praca/warszawa%20(zarobki%20na%20poziomie%2016.000-20.000%20miesiecznie);wp',
+      description: '',
+    },
+    {
+      title: 'Oferta pracy - Wojewódzki Urząd Pracy w Warszawie - Wortal PSZ',
+      url: 'https://wupwarszawa.praca.gov.pl/dla-bezrobotnych-i-poszukujacych-pracy/posrednictwo-pracy/oferta-pracy',
+      description: '',
+    },
+  ];
+  const classifiedMarketplacePages = classifySearchResults(marketplacePages, 'job');
+  for (const result of classifiedMarketplacePages) {
+    assert.equal(result.category, 'search_list', result.url);
+  }
+  assert.equal(classifySearchResults([{
+    title: 'Student offer',
+    url: 'https://www.pracuj.pl/praca/student-oferta,oferta,123',
+    description: 'Umowa zlecenie',
+  }], 'job')[0].category, 'likely_listing');
 });
 
 test('job classification keeps tax explainers out of likely listings', () => {
