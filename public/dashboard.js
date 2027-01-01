@@ -58,6 +58,27 @@ function makeRaw(tag, className, text) {
   return node;
 }
 
+const ERROR_MESSAGE_KEYS = new Map([
+  ['Timed out fetching URL.', 'timeoutFetchingUrl'],
+]);
+
+function errorMessageKey(message) {
+  return ERROR_MESSAGE_KEYS.get(asText(message));
+}
+
+function localizeErrorMessage(message) {
+  const key = errorMessageKey(message);
+  return key ? tr(key) : asText(message);
+}
+
+function makeErrorMessage(message) {
+  const key = errorMessageKey(message);
+  if (!key) return makeRaw('p', null, asText(message));
+  const node = make('p', null, tr(key));
+  node.dataset.langText = key;
+  return node;
+}
+
 const SEARCH_RESULT_DESCRIPTION_MAX_LENGTH = 220;
 
 function formatSearchResultDescription(value) {
@@ -75,7 +96,8 @@ const statusStates = new WeakMap();
 
 function setStatus(node, message, kind = '') {
   statusStates.set(node, { message, kind });
-  node.textContent = translateDashboardText(asText(message, tr('unknownError')));
+  const text = asText(message, tr('unknownError'));
+  node.textContent = translateDashboardText(localizeErrorMessage(text));
   node.classList.remove('is-error', 'is-success');
   if (kind) node.classList.add(`is-${kind}`);
 }
@@ -261,7 +283,7 @@ function showManualTextRecovery(container, { sourceModule, textFieldId, message 
   if (!container) return;
   clear(container);
   const errorBox = make('div', 'dashboard-fetch-error');
-  errorBox.appendChild(makeRaw('p', null, message));
+  errorBox.appendChild(makeErrorMessage(message));
   errorBox.appendChild(make('p', null, tr('fetchManualHint')));
   const pasteButton = make('button', 'btn btn-secondary', tr('pasteTextManually'));
   pasteButton.type = 'button';
@@ -542,7 +564,7 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
         } catch (error) {
           item.querySelector('.dashboard-fetch-error')?.remove();
           const errorBox = make('div', 'dashboard-fetch-error');
-          errorBox.appendChild(makeRaw('p', null, error.message || tr('couldNotLoadSelectedResult')));
+          errorBox.appendChild(makeErrorMessage(error.message || tr('couldNotLoadSelectedResult')));
           errorBox.appendChild(make('p', null, tr('fetchManualHint')));
           const openLink = makeOpenPageLink(result.url, tr('openPage'));
           const pasteButton = make('button', 'btn btn-secondary', tr('pasteTextManually'));

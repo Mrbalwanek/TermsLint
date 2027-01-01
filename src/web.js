@@ -279,12 +279,13 @@ export function parsePracujJobOffers(html, limit = SEARCH_RESULT_LIMIT) {
 
 const ARTICLE_SIGNAL = /poradnik|blog|article|artykul|artykuł|guide|przewodnik|informacje|news|kalkulator|jak napisac|jak napisać|cv|wzór|wiki|youtube|facebook|instagram/i;
 const INFORMATION_SIGNAL = /\bzus\b|\bpit\b|netto|na r[eę]k[eę]|jak wygl[aą]da|ile na r[eę]k[eę]/i;
+const MINIMUM_WAGE_ARTICLE = /minimalne[\s-]+wynagrodzenie|minimalna[\s-]+stawka[\s-]+godzinowa/i;
 const JOB_LISTING_URL = /pracuj\.pl\/praca|rocketjobs\.pl|olx\.pl\/d\/oferta\/praca|pl\.jooble\.org|gowork\.pl|nofluffjobs\.com\/.*\/job|justjoin\.it\/job-offer/i;
 const JOB_LISTING_PATH = /\/(?:oferta|oferty|praca|jobs?|vacanc(?:y|ies))(?:\/|$)/i;
 const JOB_LISTING_TEXT = /oferta pracy|ofert pracy|job offer|vacancy|umowa zlecenie|umowa o pracę|wynagrodzenie|aplikuj|brutto/i;
 const SCHOLARSHIP_TEXT = /stypend|scholarship|regulations|regulamin|wniosek|application|\.pdf(?:\?|$)|\/aktualnosci\//i;
 const SCHOLARSHIP_DOCUMENT_URL = /\.pdf(?:$|[?#])|\/aktualnosci\//i;
-const SEARCH_LIST_TITLE = /aktualne oferty(?:\s+pracy)?|ofert(?:y)?\s+pracy|lista ofert|lista wyników|wyniki wyszukiwania|current job openings?|latest job openings?|job search results?|search results?\s+for|job openings?\s+(?:in|for)|jobs?\s+in\s+[a-z]|job offers?\s+(?:in|for)/i;
+const SEARCH_LIST_TITLE = /aktualne oferty(?:\s+pracy)?|ofert(?:y)?\s+pracy|lista ofert|lista wyników|wyniki wyszukiwania|current job openings?|latest job openings?|job search results?|search results?\s+for|job openings?\s+(?:in|for)|jobs?\s+in\s+[a-z]|job offers?\s+(?:in|for)|znajd(?:ź|z)\s+prac(?:e|ę)|znajd(?:ź|z)\s+ofert(?:y)?/i;
 const SEARCH_LIST_TEXT = /(?:\b\d[\d\s.,]*\s*(?:aktualnych\s+|dost[eę]pnych\s+)?ofert(?:y)?\s+pracy\b)|(?:\b(?:strona zbiorcza|wiele ofert|wiele ogłoszeń|lista ofert)\b)/i;
 const SEARCH_LIST_CATEGORY_PATH = /\/(?:kategoria|kategoria-pracy|category|oferty-pracy)(?:\/|$)/i;
 const SEARCH_LIST_PATH = /\/(?:jobs?|vacancies|praca|oferty)(?:-miasto)?(?:\/|$)|\/praca-(?:raz-w-tygodniu|job-offers)(?:\/|$)/i;
@@ -333,6 +334,8 @@ function isSearchListUrl(url) {
   if (/(^|\.)praca\.gov\.pl$/.test(host) && /\/oferta-pracy(?:\/|$)/.test(path)) return true;
   if (host === 'infopraca.pl' && path === '/') return true;
   if (/(^|\.)randstad\.pl$/.test(host) && /\/znajdz-prace\//.test(path)) return true;
+  if (/(^|\.)manpower\.pl$/.test(host)
+    && /\/(?:praca|oferty|jobs?|znajd.*prac)(?:[\/\-?_-]|$)/i.test(path)) return true;
   if (/(^|\.)indeed\.com$/.test(host) && /\/(?:praca|l-|jobs?)/i.test(path)) return true;
   if (['job', 'jobs', 'praca', 'oferty'].includes(root)) {
     if (segments.length === 1) return root !== 'job' || Boolean(parsed.search);
@@ -420,15 +423,19 @@ export function classifySearchResults(items, mode = 'job') {
       const url = typeof item.url === 'string' ? item.url : '';
       const text = `${item.title || ''} ${item.description || ''} ${url}`;
       const titleAndUrl = `${item.title || ''} ${url}`;
-      const article = ARTICLE_SIGNAL.test(text) || INFORMATION_SIGNAL.test(titleAndUrl);
+      const minimumWageArticle = !scholarship && !hasConcreteOfferId(url)
+        && MINIMUM_WAGE_ARTICLE.test(titleAndUrl);
+      const article = minimumWageArticle || ARTICLE_SIGNAL.test(text) || INFORMATION_SIGNAL.test(titleAndUrl);
       const scholarshipDocument = scholarship && SCHOLARSHIP_DOCUMENT_URL.test(url);
       const likelyListing = scholarship
         ? scholarshipDocument || (SCHOLARSHIP_TEXT.test(text) && !article)
-        : JOB_LISTING_URL.test(url) || JOB_LISTING_PATH.test(url) || (JOB_LISTING_TEXT.test(text) && !article);
-      const searchList = !scholarship && isSearchListResult(item);
-      const category = searchList
-        ? 'search_list'
-        : likelyListing ? 'likely_listing' : 'article_or_info';
+        : !minimumWageArticle && (JOB_LISTING_URL.test(url) || JOB_LISTING_PATH.test(url) || (JOB_LISTING_TEXT.test(text) && !article));
+      const searchList = !scholarship && !minimumWageArticle && isSearchListResult(item);
+      const category = minimumWageArticle
+        ? 'article_or_info'
+        : searchList
+          ? 'search_list'
+          : likelyListing ? 'likely_listing' : 'article_or_info';
       return { item, index, category };
     })
     .sort((a, b) => {

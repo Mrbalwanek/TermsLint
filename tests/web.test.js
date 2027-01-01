@@ -284,6 +284,20 @@ test('job classification keeps tax explainers out of likely listings', () => {
     description: 'Sprawdź wyliczenie wynagrodzenia.',
   }], 'job');
   assert.equal(result.category, 'article_or_info');
+
+  const [minimumWageArticle] = classifySearchResults([{
+    title: 'Minimalne wynagrodzenie za pracę od 1 stycznia 2027 r. oraz ...',
+    url: 'https://www.praca.gov.pl/oferta-pracy/minimalne-wynagrodzenie-2027',
+    description: 'Minimalne wynagrodzenie będzie wynosić 4 950 zł. Jak zgłosić ofertę pracy do Urzędu Pracy?',
+  }], 'job');
+  assert.equal(minimumWageArticle.category, 'article_or_info');
+
+  const [manpowerSearchList] = classifySearchResults([{
+    title: 'Praca Warszawa | Znajdź pracę w Warszawie z ...',
+    url: 'https://www.manpower.pl/praca-w-warszawie',
+    description: 'Sprawdź aktualne oferty pracy w mieście Warszawa.',
+  }], 'job');
+  assert.equal(manpowerSearchList.category, 'search_list');
 });
 
 test('Pracuj relevance filtering rejects unrelated cards without reducing single-term recall', () => {

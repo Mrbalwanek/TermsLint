@@ -130,6 +130,9 @@ test('UI labels explain the simulation field and offer search', () => {
   assert.ok(languages.includes("helpScholarshipMonths: 'Wybierz, czy TermsLint ma pomnożyć kwotę zł/mies. „Nie podano” i „Jednorazowe” pokazują kwotę z tekstu bez mnożenia. „Rok szkolny” i „Cały rok” są opcjonalnymi szacunkami dla 10 lub 12 miesięcy; nie opisują oficjalnego czasu trwania stypendium ani gwarantowanych wypłat. Wybierz „Inna liczba miesięcy”, tylko aby wpisać własną dodatnią liczbę całkowitą.'"));
   assert.ok(languages.includes("helpScholarshipMonths: 'Choose whether TermsLint should multiply a monthly PLN amount. “Not provided” and “One-time” show the amount found in the text without multiplying it. School year and Full year are optional estimates using 10 or 12 months; they do not describe an official scholarship duration or guaranteed payments. Choose “Other number of months” only to enter your own positive whole number.'"));
   assert.ok(languages.includes("offerSearchTitle: 'Znajdź oferty pracy'"));
+  assert.ok(languages.includes("offerSearchQueryPlaceholder: 'e.g. cashier Warsaw'"));
+  assert.ok(languages.includes("offerSearchQueryPlaceholder: 'e.g. kasjer Warszawa'"));
+  assert.ok(languages.includes("timeoutFetchingUrl: 'Pobieranie adresu URL przekroczyło czas odpowiedzi.'"));
   assert.ok(languages.includes("likelyListing: 'Prawdopodobna oferta lub dokument'"));
   assert.ok(languages.includes("openPage: 'Otwórz stronę'"));
   assert.ok(languages.includes("pasteTextManually: 'Wklej tekst ręcznie'"));
@@ -137,6 +140,8 @@ test('UI labels explain the simulation field and offer search', () => {
   assert.ok(app.includes("'scholarship-months': 'helpScholarshipMonths'"));
   const html = read('../public/index.html');
   assert.ok(html.includes('data-lang-text="offerSearchTitle"'));
+  assert.ok(html.includes('data-lang-placeholder="offerSearchQueryPlaceholder"'));
+  assert.ok(html.includes('placeholder="e.g. cashier Warsaw"'));
   assert.ok(html.includes('<div class="dashboard-field dashboard-field-college-id">'));
 });
 
