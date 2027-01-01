@@ -384,6 +384,10 @@ function searchQueryTerms(query) {
   return searchQueryTokens(query).filter((term) => !SEARCH_STOP_WORDS.has(term));
 }
 
+export function buildPracujSearchQuery(query) {
+  return searchQueryTerms(query).join(' ');
+}
+
 // Pracuj can return a loosely related card for a multi-term query. Generic job
 // words, urgent markers, and search years are not required in the card text.
 // Keep a card when its title matches a query term, or when every remaining term

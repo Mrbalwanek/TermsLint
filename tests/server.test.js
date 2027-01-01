@@ -212,7 +212,7 @@ test('POST /api/search-web retries a transient DDG challenge once', async () => 
 });
 
 test('POST /api/search-web returns direct and fallback job offers in offers mode', async () => {
-  let request;
+  const requests = [];
   const html = `<!doctype html><html><body>
     <div data-test="section-offers">
       <div data-test="default-offer">
@@ -227,7 +227,7 @@ test('POST /api/search-web returns direct and fallback job offers in offers mode
   await withServer({
     apiKey: '',
     fetchImpl: async (url, options) => {
-      request = { url, options };
+      requests.push({ url, options });
       return {
         ok: true,
         status: 200,
@@ -248,9 +248,14 @@ test('POST /api/search-web returns direct and fallback job offers in offers mode
     }]);
     const invalid = await postSearchJson(baseUrl, { query: 'student', mode: 'other' });
     assert.equal(invalid.status, 400);
+    const yearResponse = await postSearchJson(baseUrl, { query: 'praca warszawa 2027', mode: 'offers' });
+    assert.equal(yearResponse.status, 200);
+    assert.equal((await yearResponse.json()).results.length, 1);
   });
-  assert.equal(request.url, 'https://www.pracuj.pl/praca/student%20zlecenie;kw');
-  assert.equal(request.options.redirect, 'error');
+  assert.equal(requests[0].url, 'https://www.pracuj.pl/praca/student%20zlecenie;kw');
+  assert.equal(requests[1].url, 'https://www.pracuj.pl/praca/warszawa;kw');
+  assert.equal(requests[0].options.redirect, 'error');
+  assert.equal(requests[1].options.redirect, 'error');
 
   const firecrawlRequests = [];
   await withServer({

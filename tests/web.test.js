@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildJobSearchQuery,
+  buildPracujSearchQuery,
   classifySearchResults,
   decodeEntities,
   filterRelevantSearchResults,
@@ -309,6 +310,10 @@ test('Pracuj relevance filtering rejects unrelated cards without reducing single
 });
 
 test('Pracuj relevance filtering ignores job noise and search years', () => {
+  assert.equal(buildPracujSearchQuery('praca warszawa 2027'), 'warszawa');
+  assert.equal(buildPracujSearchQuery('pilne praca warszawa 2026'), 'warszawa');
+  assert.equal(buildPracujSearchQuery('kasjer Warszawa'), 'kasjer warszawa');
+
   const warsawOffer = {
     title: 'Konsultant w sklepie',
     url: 'https://www.pracuj.pl/praca/konsultant-warszawa-oferta,oferta,123',

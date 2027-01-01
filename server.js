@@ -12,6 +12,7 @@ import {
   parsePracujJobOffers,
   isProviderChallenge,
   buildJobSearchQuery,
+  buildPracujSearchQuery,
   classifySearchResults,
   filterRelevantSearchResults,
   SEARCH_RESULT_LIMIT,
@@ -674,10 +675,13 @@ async function readLimitedText(response, maxBytes, errorCode) {
 }
 
 async function searchPracujOffers(query, fetchImpl, timeoutMs) {
+  // Remove generic job words, urgent markers, and search years before sending
+  // the query to Pracuj. Otherwise the provider can return aggregate pages and
+  // the browser falls back to a general index instead of concrete offers.
+  const pracujQuery = buildPracujSearchQuery(query);
+  if (!pracujQuery) return [];
   // Pracuj.pl canonicalizes query casing with a 301 redirect. Request the
-  // lowercase form directly so location queries do not fall back to a general
-  // search index instead of returning concrete offer cards.
-  const pracujQuery = String(query).trim().toLowerCase();
+  // normalized lowercase form directly.
   const searchUrl = `${PRACUJ_SEARCH_BASE_URL}${encodeURIComponent(pracujQuery)};kw`;
   const response = await fetchImpl(searchUrl, {
     headers: {
@@ -702,7 +706,7 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
   // final response has a separate limit so irrelevant cards at the top do not
   // hide relevant cards later in the provider response.
   const candidates = normalizeSearchResultItems(items, PRACUJ_OFFERS_CANDIDATE_LIMIT);
-  return filterRelevantSearchResults(candidates, query)
+  return filterRelevantSearchResults(candidates, pracujQuery)
     .slice(0, PRACUJ_OFFERS_RESULT_LIMIT);
 }
 

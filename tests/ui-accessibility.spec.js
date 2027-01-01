@@ -936,7 +936,7 @@ test('search cards trim descriptions and explain search list pages', async ({ pa
   await expect(searchListCard.getByRole('link', { name: 'Otwórz stronę i wybierz jedną ofertę', exact: true })).toBeVisible();
 });
 
-test('job search keeps and labels search-list-only results', async ({ page }) => {
+test('job search hides aggregator-only results behind a toggle', async ({ page }) => {
   let fetchCalls = 0;
   const results = [{
     title: 'Wyniki wyszukiwania – wiele ofert',
@@ -961,6 +961,13 @@ test('job search keeps and labels search-list-only results', async ({ page }) =>
   await page.locator('#offer-search-form button[type="submit"]').click();
 
   const resultPanel = page.locator('#offer-search-results');
+  await expect(resultPanel).toContainText('No individual offers found — refine the role and city.');
+  await expect(resultPanel).toContainText('cashier Warsaw');
+  await expect(resultPanel.locator('.dashboard-search-result')).toHaveCount(0);
+  const showButton = resultPanel.getByRole('button', { name: 'Show aggregate pages (1)' });
+  await expect(showButton).toBeVisible();
+  await showButton.click();
+
   const card = resultPanel.locator('.dashboard-search-result');
   await expect(card).toBeVisible();
   await expect(card).toHaveClass(/dashboard-search-result--search_list/);
@@ -972,6 +979,12 @@ test('job search keeps and labels search-list-only results', async ({ page }) =>
   await expect(page.locator('#offer-search-status')).toHaveText(
     '1 search-list result(s). Open a page and choose one specific offer.',
   );
+
+  const hideButton = resultPanel.getByRole('button', { name: 'Hide aggregate pages (1)' });
+  await expect(hideButton).toBeVisible();
+  await hideButton.click();
+  await expect(resultPanel).toContainText('No individual offers found — refine the role and city.');
+  await expect(resultPanel.locator('.dashboard-search-result')).toHaveCount(0);
   expect(fetchCalls).toBe(0);
 });
 

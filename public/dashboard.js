@@ -289,6 +289,7 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
   const resultsPerPage = 3;
   let currentResults = [];
   let hideArticlesOrInfo = false;
+  let showSearchLists = false;
   let currentPage = 1;
   let renderedItems = [];
   let pagination = null;
@@ -296,8 +297,35 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
   let filterEmpty = null;
   let searchRequestId = 0;
 
+  function hasSearchLists(results = currentResults) {
+    return isOfferSearch && results.some((result) => result.category === 'search_list');
+  }
+
+  function hasOnlySearchLists(results = currentResults) {
+    return isOfferSearch && results.length > 0
+      && results.every((result) => result.category === 'search_list');
+  }
+
   function getVisibleResults() {
-    return filterSearchResults(currentResults, { hideArticlesOrInfo });
+    const results = filterSearchResults(currentResults, { hideArticlesOrInfo });
+    if (!isOfferSearch || showSearchLists) return results;
+    return results.filter((result) => result.category !== 'search_list');
+  }
+
+  function makeSearchListToggle(count, show) {
+    const button = make('button', 'btn btn-secondary dashboard-search-lists-toggle');
+    button.type = 'button';
+    button.setAttribute('aria-expanded', String(show));
+    const label = make('span', null, tr(show ? 'hideSearchLists' : 'showSearchLists'));
+    label.dataset.langText = show ? 'hideSearchLists' : 'showSearchLists';
+    button.appendChild(label);
+    button.appendChild(makeRaw('span', null, ` (${count})`));
+    button.addEventListener('click', () => {
+      showSearchLists = !showSearchLists;
+      currentPage = 1;
+      renderResults(currentResults);
+    });
+    return button;
   }
 
   function getCurrentPageResults() {
@@ -307,6 +335,10 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
   }
 
   function updateResultStatus() {
+    if (hasOnlySearchLists() && !showSearchLists) {
+      setStatus(status, tr('noConcreteOffers'), '');
+      return;
+    }
     const visibleResults = getVisibleResults();
     if (visibleResults.length) {
       const pageResults = getCurrentPageResults();
@@ -434,7 +466,19 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     filterEmpty = null;
     clear(resultsContainer);
     if (results.length === 0) {
+      showSearchLists = false;
       resultsContainer.appendChild(make('p', null, emptyMessage));
+      resultsContainer.hidden = false;
+      updateResultStatus();
+      return;
+    }
+
+    if (hasOnlySearchLists(results) && !showSearchLists) {
+      const guidance = make('div', 'dashboard-filter-empty');
+      guidance.appendChild(make('p', null, tr('noConcreteOffers')));
+      guidance.appendChild(make('p', null, tr('searchListSuggestion')));
+      guidance.appendChild(makeSearchListToggle(results.length, false));
+      resultsContainer.appendChild(guidance);
       resultsContainer.hidden = false;
       updateResultStatus();
       return;
@@ -536,9 +580,14 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
       filterLabel.appendChild(make('span', null, tr('hideArticleOrInfo')));
       resultsContainer.appendChild(filterLabel);
     }
+    const searchListCount = results.filter((result) => result.category === 'search_list').length;
+    const searchListToggle = hasSearchLists(results)
+      ? makeSearchListToggle(searchListCount, showSearchLists)
+      : null;
     pagination = make('nav', 'dashboard-search-pagination');
     resultsContainer.appendChild(list);
     resultsContainer.appendChild(filterEmpty);
+    if (searchListToggle) resultsContainer.appendChild(searchListToggle);
     resultsContainer.appendChild(pagination);
     resultsContainer.hidden = false;
     renderPage();
@@ -550,6 +599,7 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     currentResults = [];
     currentPage = 1;
     hideArticlesOrInfo = false;
+    showSearchLists = false;
     renderedItems = [];
     pagination = null;
     pageStatus = null;
@@ -577,6 +627,7 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     currentResults = [];
     currentPage = 1;
     hideArticlesOrInfo = false;
+    showSearchLists = false;
     renderedItems = [];
     pagination = null;
     pageStatus = null;
