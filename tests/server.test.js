@@ -344,7 +344,7 @@ test('POST /api/search-web returns direct and fallback job offers in offers mode
   );
 });
 
-test('POST /api/search-web job mode uses the general index and sorts likely listings first', async () => {
+test('POST /api/search-web job mode keeps and ranks aggregator results below offers', async () => {
   let request;
   await withServer({
     apiKey: '',
@@ -356,6 +356,8 @@ test('POST /api/search-web job mode uses the general index and sorts likely list
         text: async () => `<!doctype html><html><body>
           <a class="result__a" href="https://example.com/poradnik">Poradnik</a>
           <a class="result__snippet" href="#">Jak napisać CV</a>
+          <a class="result__a" href="https://pl.jooble.org/jobs/warszawa">Jobs in Warsaw</a>
+          <a class="result__snippet" href="#">Multiple offers</a>
           <a class="result__a" href="https://www.pracuj.pl/praca/student-oferta,oferta,123">Pracuj offer</a>
           <a class="result__snippet" href="#">Umowa zlecenie</a>
           <a class="result__a" href="https://rocketjobs.pl/oferta/123">RocketJobs opening</a>
@@ -371,11 +373,13 @@ test('POST /api/search-web job mode uses the general index and sorts likely list
     assert.deepEqual(data.results.map((result) => result.title), [
       'Pracuj offer',
       'RocketJobs opening',
+      'Jobs in Warsaw',
       'Poradnik',
     ]);
     assert.deepEqual(data.results.map((result) => result.category), [
       'likely_listing',
       'likely_listing',
+      'search_list',
       'article_or_info',
     ]);
   });

@@ -308,6 +308,31 @@ test('Pracuj relevance filtering rejects unrelated cards without reducing single
   assert.deepEqual(filterRelevantSearchResults([unrelated], 'student'), [unrelated]);
 });
 
+test('Pracuj relevance filtering ignores job noise and search years', () => {
+  const warsawOffer = {
+    title: 'Konsultant w sklepie',
+    url: 'https://www.pracuj.pl/praca/konsultant-warszawa-oferta,oferta,123',
+    description: 'Example company',
+  };
+  const unrelated = {
+    title: 'Telefoniczny doradca',
+    url: 'https://www.pracuj.pl/praca/telefoniczny-doradca-oferta,oferta,789',
+    description: 'Umowa o pracę, Umowa zlecenie',
+  };
+
+  for (const query of [
+    'praca warszawa 2027',
+    'praca warszawa 2026',
+    'pilne praca warszawa 2027',
+  ]) {
+    assert.deepEqual(
+      filterRelevantSearchResults([unrelated, warsawOffer], query),
+      [warsawOffer],
+      query,
+    );
+  }
+});
+
 test('scholarship classification keeps PDF and aktualnosci documents and filtering is optional', () => {
   const results = classifySearchResults([
     { title: 'Poradnik o stypendiach', url: 'https://example.com/poradnik', description: 'Jak napisać wniosek' },

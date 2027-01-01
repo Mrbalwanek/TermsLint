@@ -362,6 +362,7 @@ const SEARCH_STOP_WORDS = new Set([
   'a', 'an', 'and', 'as', 'at', 'by', 'dla', 'do', 'i', 'in', 'is', 'it',
   'na', 'of', 'on', 'or', 'o', 'praca', 'pracy', 'oferta', 'oferty',
   'offer', 'offers', 'job', 'jobs', 'the', 'to', 'w', 'z', 'ze',
+  'pilne', 'pilna', 'pilny', 'pilnych', '2026', '2027',
 ]);
 
 function normalizeSearchText(value) {
@@ -372,19 +373,26 @@ function normalizeSearchText(value) {
     .replace(/ł/g, 'l');
 }
 
-function searchQueryTerms(query) {
+function searchQueryTokens(query) {
   return [...new Set(
     (normalizeSearchText(query).match(/[a-z0-9]+/g) || [])
-      .filter((term) => term.length > 1 && !SEARCH_STOP_WORDS.has(term)),
+      .filter((term) => term.length > 1),
   )];
 }
 
-// Pracuj can return a loosely related card for a multi-term query. Keep a card
-// when its title matches a query term, or when every term occurs in the card.
-// Single-term queries keep the provider's broader recall.
+function searchQueryTerms(query) {
+  return searchQueryTokens(query).filter((term) => !SEARCH_STOP_WORDS.has(term));
+}
+
+// Pracuj can return a loosely related card for a multi-term query. Generic job
+// words, urgent markers, and search years are not required in the card text.
+// Keep a card when its title matches a query term, or when every remaining term
+// occurs in the title, description, or URL. A genuinely single-term query keeps
+// the provider's broader recall.
 export function isSearchResultRelevant(query, item) {
+  const tokens = searchQueryTokens(query);
   const terms = searchQueryTerms(query);
-  if (terms.length < 2) return true;
+  if (terms.length === 0 || tokens.length < 2) return true;
   const title = normalizeSearchText(item?.title);
   const text = normalizeSearchText(
     `${item?.title || ''} ${item?.description || ''} ${item?.url || ''}`,
@@ -426,11 +434,6 @@ export function classifySearchResults(items, mode = 'job') {
       return a.index - b.index;
     })
     .map(({ item, category }) => ({ ...item, category }));
-}
-
-export function filterConcreteJobOffers(items) {
-  return classifySearchResults(items, 'job')
-    .filter((item) => item.category === 'likely_listing');
 }
 
 export function filterSearchResults(items, { hideArticlesOrInfo = false } = {}) {

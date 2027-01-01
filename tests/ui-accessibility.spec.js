@@ -936,7 +936,7 @@ test('search cards trim descriptions and explain search list pages', async ({ pa
   await expect(searchListCard.getByRole('link', { name: 'Otwórz stronę i wybierz jedną ofertę', exact: true })).toBeVisible();
 });
 
-test('job search filters out search-list-only results', async ({ page }) => {
+test('job search keeps and labels search-list-only results', async ({ page }) => {
   let fetchCalls = 0;
   const results = [{
     title: 'Wyniki wyszukiwania – wiele ofert',
@@ -957,14 +957,20 @@ test('job search filters out search-list-only results', async ({ page }) => {
   });
 
   await page.goto('/public/index.html', { waitUntil: 'networkidle' });
-  await page.locator('#offer-search-query').fill('praca warszawa');
+  await page.locator('#offer-search-query').fill('praca warszawa 2027');
   await page.locator('#offer-search-form button[type="submit"]').click();
 
   const resultPanel = page.locator('#offer-search-results');
-  await expect(resultPanel).toContainText('No job offers found');
-  await expect(resultPanel.locator('.dashboard-search-result')).toHaveCount(0);
+  const card = resultPanel.locator('.dashboard-search-result');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveClass(/dashboard-search-result--search_list/);
+  await expect(card.locator('.result-category')).toHaveText(
+    'Multiple offers on one page — not a single offer',
+  );
+  await expect(card.getByRole('button', { name: 'Load & check', exact: true })).toHaveCount(0);
+  await expect(card.getByRole('link', { name: 'Open page & choose one offer', exact: true })).toBeVisible();
   await expect(page.locator('#offer-search-status')).toHaveText(
-    'No job offers found. Try a broader search.',
+    '1 search-list result(s). Open a page and choose one specific offer.',
   );
   expect(fetchCalls).toBe(0);
 });

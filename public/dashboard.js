@@ -1,7 +1,6 @@
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
 import {
   classifySearchResults,
-  filterConcreteJobOffers,
   filterSearchResults,
   trimRelatedListings,
 } from '../src/web.js';
@@ -206,13 +205,13 @@ async function requestWebSearch(query, searchMode = 'web') {
 }
 
 async function requestJobOffers(query) {
-  const present = (results) => filterConcreteJobOffers(results);
+  const present = (results) => classifySearchResults(results, 'job');
   let primaryError = null;
   try {
     const primaryResults = await requestWebSearch(query, 'offers');
     const primaryOffers = present(primaryResults.results);
-    // An explicitly empty server fallback remains authoritative. If a provider
-    // returned only aggregate pages, keep looking for concrete offers instead.
+    // Keep real results, including labeled aggregate pages. An explicitly empty
+    // server fallback remains authoritative.
     if (primaryOffers.length > 0 || primaryResults.fallbackUsed) return primaryOffers;
   } catch (error) {
     primaryError = error;
