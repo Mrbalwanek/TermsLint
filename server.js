@@ -14,6 +14,7 @@ import {
   buildJobSearchQuery,
   classifySearchResults,
   filterRelevantSearchResults,
+  filterConcreteJobOffers,
   SEARCH_RESULT_LIMIT,
   SEARCH_CANDIDATE_LIMIT,
 } from './src/web.js';
@@ -513,6 +514,9 @@ function normalizeSearchResults(payload, limit = SEARCH_RESULT_LIMIT) {
 
 function presentSearchResults(results, mode) {
   if (mode === 'web') return results.slice(0, SEARCH_RESULT_LIMIT);
+  if (mode === 'job' || mode === 'offers') {
+    return filterConcreteJobOffers(results).slice(0, SEARCH_RESULT_LIMIT);
+  }
   return classifySearchResults(results, mode).slice(0, SEARCH_RESULT_LIMIT);
 }
 

@@ -428,6 +428,11 @@ export function classifySearchResults(items, mode = 'job') {
     .map(({ item, category }) => ({ ...item, category }));
 }
 
+export function filterConcreteJobOffers(items) {
+  return classifySearchResults(items, 'job')
+    .filter((item) => item.category === 'likely_listing');
+}
+
 export function filterSearchResults(items, { hideArticlesOrInfo = false } = {}) {
   const results = Array.isArray(items) ? items : [];
   if (!hideArticlesOrInfo) return [...results];

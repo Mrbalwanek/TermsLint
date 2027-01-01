@@ -1,5 +1,10 @@
 import { evaluateScholarship } from '../src/scholarshipEngine.js';
-import { classifySearchResults, filterSearchResults, trimRelatedListings } from '../src/web.js';
+import {
+  classifySearchResults,
+  filterConcreteJobOffers,
+  filterSearchResults,
+  trimRelatedListings,
+} from '../src/web.js';
 import { initSourcePickers, setSourceMethod } from './sourcePicker.js';
 import {
   dashboardTextKey,
@@ -201,13 +206,14 @@ async function requestWebSearch(query, searchMode = 'web') {
 }
 
 async function requestJobOffers(query) {
-  const present = (results) => classifySearchResults(results, 'job');
+  const present = (results) => filterConcreteJobOffers(results);
   let primaryError = null;
   try {
     const primaryResults = await requestWebSearch(query, 'offers');
-    // A server-side fallback may legitimately return an empty list. Do not
-    // repeat that fallback in the browser just because the list is empty.
-    if (primaryResults.results.length > 0 || primaryResults.fallbackUsed) return present(primaryResults.results);
+    const primaryOffers = present(primaryResults.results);
+    // An explicitly empty server fallback remains authoritative. If a provider
+    // returned only aggregate pages, keep looking for concrete offers instead.
+    if (primaryOffers.length > 0 || primaryResults.fallbackUsed) return primaryOffers;
   } catch (error) {
     primaryError = error;
   }
@@ -215,7 +221,8 @@ async function requestJobOffers(query) {
   let fallbackError = null;
   try {
     const fallbackResults = await requestWebSearch(query, 'job');
-    if (fallbackResults.results.length > 0 || fallbackResults.fallbackUsed) return present(fallbackResults.results);
+    const fallbackOffers = present(fallbackResults.results);
+    if (fallbackOffers.length > 0 || fallbackResults.fallbackUsed) return fallbackOffers;
   } catch (error) {
     fallbackError = error;
   }
@@ -223,7 +230,8 @@ async function requestJobOffers(query) {
   // General results are the final fallback when both job-specific providers fail.
   try {
     const webResults = await requestWebSearch(query, 'web');
-    if (webResults.results.length > 0) return present(webResults.results);
+    const webOffers = present(webResults.results);
+    if (webOffers.length > 0) return webOffers;
   } catch (error) {
     throw fallbackError || primaryError || error;
   }
