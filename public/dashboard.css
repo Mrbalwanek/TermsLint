@@ -781,11 +781,12 @@
 }
 
 .dashboard-search-result .dashboard-search-list-hint {
-  padding: 0;
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  background: transparent;
+  border-radius: var(--radius);
+  background: var(--info-bg);
   color: var(--info-text);
-  font-weight: 400;
+  font-weight: 600;
 }
 
 .dashboard-fetch-error {

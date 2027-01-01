@@ -201,7 +201,7 @@ async function requestWebSearch(query, searchMode = 'web') {
 }
 
 async function requestJobOffers(query) {
-  const present = (results) => classifySearchResults(results, 'job').slice(0, 10);
+  const present = (results) => classifySearchResults(results, 'job');
   let primaryError = null;
   try {
     const primaryResults = await requestWebSearch(query, 'offers');
@@ -293,12 +293,25 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     return filterSearchResults(currentResults, { hideArticlesOrInfo });
   }
 
+  function getCurrentPageResults() {
+    const visibleResults = getVisibleResults();
+    const start = (currentPage - 1) * resultsPerPage;
+    return visibleResults.slice(start, start + resultsPerPage);
+  }
+
   function updateResultStatus() {
     const visibleResults = getVisibleResults();
     if (visibleResults.length) {
-      const hasLoadableResults = visibleResults.some((result) => result.category !== 'search_list');
+      const pageResults = getCurrentPageResults();
+      const hasLoadableResults = pageResults.some((result) => result.category !== 'search_list');
+      const allResultsAreSearchLists = visibleResults.every((result) => result.category === 'search_list');
       const messageKey = hasLoadableResults ? 'resultCount' : 'resultCountSearchList';
-      setStatus(status, tr(messageKey, { count: visibleResults.length }), 'success');
+      // Keep the total for a loadable or entirely collective result set. For a
+      // mixed result set, describe only the cards visible on this page.
+      const count = hasLoadableResults || allResultsAreSearchLists
+        ? visibleResults.length
+        : pageResults.length;
+      setStatus(status, tr(messageKey, { count }), 'success');
     } else {
       setStatus(status, currentResults.length ? tr('noVisibleResults') : emptyMessage, '');
     }

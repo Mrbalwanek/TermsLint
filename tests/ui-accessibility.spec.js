@@ -1016,3 +1016,47 @@ test('scholarship search lists use the same safe card and styling', async ({ pag
   );
   await expect(card.getByRole('button', { name: 'Załaduj i sprawdź', exact: true })).toHaveCount(0);
 });
+
+test('search results are not capped at ten and a lone search-list page has the right status', async ({ page }) => {
+  const results = [
+    {
+      title: 'Student offer',
+      url: 'https://www.pracuj.pl/praca/student-oferta,oferta,123',
+      description: 'Single offer',
+      category: 'likely_listing',
+    },
+    ...Array.from({ length: 12 }, (_, index) => ({
+      title: `Jobs in Warsaw ${index + 1}`,
+      url: `https://pl.jooble.org/jobs/warszawa?result=${index + 1}`,
+      description: 'Multiple offers',
+      category: 'search_list',
+    })),
+  ];
+  await page.route('**/api/search-web', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results }),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#offer-search-query').fill('praca warszawa');
+  await page.locator('#offer-search-form button[type="submit"]').click();
+
+  const cards = page.locator('#offer-search-results .dashboard-search-result');
+  await expect(cards).toHaveCount(13);
+  await expect(page.locator('#offer-search-status')).toHaveText(
+    '13 result(s). Choose Load & check.',
+  );
+
+  await page.locator('#offer-search-results [data-page="5"]').click();
+  const visibleCard = page.locator('#offer-search-results .dashboard-search-result:visible');
+  await expect(visibleCard).toHaveCount(1);
+  await expect(visibleCard).toHaveClass(/dashboard-search-result--search_list/);
+  await expect(page.locator('#offer-search-status')).toHaveText(
+    '1 search-list result(s). Open a page and choose one specific offer.',
+  );
+  await expect(visibleCard.getByRole('button', { name: 'Load & check', exact: true })).toHaveCount(0);
+  await expect(visibleCard.getByRole('link', { name: 'Open page & choose one offer', exact: true })).toBeVisible();
+});
