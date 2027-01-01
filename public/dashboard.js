@@ -233,6 +233,23 @@ async function requestJobOffers(query) {
   return [];
 }
 
+function withSearchListCategories(results) {
+  // Scholarship results already have their own document classification.
+  // Reuse only the search-list detector so a page with many offers is never
+  // loaded as one scholarship document.
+  const searchListUrls = new Set(
+    results
+      .filter((result) => result.category === 'search_list')
+      .map((result) => result.url),
+  );
+  for (const result of classifySearchResults(results, 'job')) {
+    if (result.category === 'search_list') searchListUrls.add(result.url);
+  }
+  return results.map((result) => (
+    searchListUrls.has(result.url) ? { ...result, category: 'search_list' } : result
+  ));
+}
+
 function showManualTextRecovery(container, { sourceModule, textFieldId, message }) {
   if (!container) return;
   clear(container);
@@ -552,7 +569,10 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
         ? { results: await requestJobOffers(query) }
         : await requestWebSearch(query, searchMode);
       if (requestId !== searchRequestId) return;
-      renderResults(response.results);
+      const results = searchMode === 'scholarship'
+        ? withSearchListCategories(response.results)
+        : response.results;
+      renderResults(results);
     } catch (error) {
       if (requestId !== searchRequestId) return;
       const message = error.message || tr('couldNotSearchWeb');

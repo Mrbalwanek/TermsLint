@@ -769,22 +769,23 @@
 }
 
 .dashboard-search-result--search_list {
-  border-color: var(--review-line);
-  border-left: 4px solid var(--review-text);
-  background: var(--review-bg);
+  border: 1px dashed var(--info-line);
+  background: var(--paper);
 }
 
 .result-category--search_list {
-  background: var(--review-bg);
-  color: var(--review-text);
-  font-weight: 700;
+  border: 0;
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-weight: 600;
 }
 
 .dashboard-search-result .dashboard-search-list-hint {
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--review-text);
-  color: var(--review-text);
-  font-weight: 600;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--info-text);
+  font-weight: 400;
 }
 
 .dashboard-fetch-error {
@@ -798,6 +799,27 @@
 
 .dashboard-open-page {
   width: fit-content;
+}
+
+.dashboard-search-result--search_list .dashboard-open-page {
+  padding: 9px var(--space-4);
+  border: 1px solid #b9d7f2;
+  background: #eaf4ff;
+  color: #2673a8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dashboard-search-result--search_list .dashboard-open-page:hover {
+  border-color: #9fc6e8;
+  background: #dcecfb;
+  color: #1f5f8f;
+  text-decoration: none;
+}
+
+.dashboard-search-result--search_list .dashboard-open-page:focus-visible {
+  outline: 2px solid var(--info-text);
+  outline-offset: 3px;
 }
 
 .dashboard-filter-empty[hidden] {

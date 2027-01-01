@@ -973,3 +973,46 @@ test('search-list-only results never offer to load them as one offer', async ({ 
   );
   await expect(card.getByRole('button', { name: 'Załaduj i sprawdź', exact: true })).toHaveCount(0);
 });
+
+test('scholarship search lists use the same safe card and styling', async ({ page }) => {
+  const results = [{
+    title: 'Jobs in Warsaw',
+    url: 'https://pl.jooble.org/jobs/warszawa',
+    description: 'Zbiorcza lista wyników',
+    category: 'likely_listing',
+  }];
+  await page.route('**/api/search-web', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, results, searchType: 'scholarship' }),
+    });
+  });
+
+  await page.goto('/public/index.html', { waitUntil: 'networkidle' });
+  await page.locator('#tab-scholarships').click();
+  await page.locator('#scholarship-search-query').fill('stypendium');
+  await page.locator('#scholarship-search-form button[type="submit"]').click();
+
+  const card = page.locator('#scholarship-search-results .dashboard-search-result');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveClass(/dashboard-search-result--search_list/);
+  await expect(card).toHaveCSS('border-top-style', 'dashed');
+  await expect(card.locator('.result-category')).toHaveText(
+    'Multiple offers on one page — not a single offer',
+  );
+  await expect(card.locator('.result-category')).toHaveCSS('border-top-width', '0px');
+  await expect(card.getByRole('button', { name: 'Load & check', exact: true })).toHaveCount(0);
+  const openLink = card.getByRole('link', { name: 'Open page & choose one offer', exact: true });
+  await expect(openLink).toBeVisible();
+  await expect(openLink).toHaveCSS('text-decoration-line', 'none');
+  await expect(page.locator('#scholarship-search-status')).toHaveText(
+    '1 search-list result(s). Open a page and choose one specific offer.',
+  );
+
+  await page.locator('button[data-lang="pl"]').click();
+  await expect(card.locator('.result-category')).toHaveText(
+    'Strona zbiorcza — wiele ofert, nie jedna oferta',
+  );
+  await expect(card.getByRole('button', { name: 'Załaduj i sprawdź', exact: true })).toHaveCount(0);
+});
