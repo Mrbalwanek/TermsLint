@@ -963,6 +963,8 @@ test('job search hides aggregator-only results behind a toggle', async ({ page }
   const resultPanel = page.locator('#offer-search-results');
   await expect(resultPanel).toContainText('No individual offers found — refine the role and city.');
   await expect(resultPanel).toContainText('cashier Warsaw');
+  await expect(resultPanel.locator('.dashboard-search-guidance-title')).toHaveCount(1);
+  await expect(page.locator('#offer-search-status')).toHaveText('');
   await expect(resultPanel.locator('.dashboard-search-result')).toHaveCount(0);
   const showButton = resultPanel.getByRole('button', { name: 'Show aggregate pages (1)' });
   await expect(showButton).toBeVisible();
@@ -982,6 +984,8 @@ test('job search hides aggregator-only results behind a toggle', async ({ page }
 
   const hideButton = resultPanel.getByRole('button', { name: 'Hide aggregate pages (1)' });
   await expect(hideButton).toBeVisible();
+  const toggleMargin = await hideButton.evaluate((node) => Number.parseFloat(getComputedStyle(node).marginTop));
+  expect(toggleMargin).toBeGreaterThan(0);
   await hideButton.click();
   await expect(resultPanel).toContainText('No individual offers found — refine the role and city.');
   await expect(resultPanel.locator('.dashboard-search-result')).toHaveCount(0);

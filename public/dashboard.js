@@ -336,7 +336,9 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
 
   function updateResultStatus() {
     if (hasOnlySearchLists() && !showSearchLists) {
-      setStatus(status, tr('noConcreteOffers'), '');
+      // The guidance panel already contains this message. Keep the status
+      // empty so the same sentence is not rendered twice.
+      setStatus(status, '');
       return;
     }
     const visibleResults = getVisibleResults();
@@ -474,8 +476,8 @@ function setupWebSearch({ formId, queryId, statusId, resultsId, onLoad, loadedMe
     }
 
     if (hasOnlySearchLists(results) && !showSearchLists) {
-      const guidance = make('div', 'dashboard-filter-empty');
-      guidance.appendChild(make('p', null, tr('noConcreteOffers')));
+      const guidance = make('div', 'dashboard-search-guidance');
+      guidance.appendChild(make('p', 'dashboard-search-guidance-title', tr('noConcreteOffers')));
       guidance.appendChild(make('p', null, tr('searchListSuggestion')));
       guidance.appendChild(makeSearchListToggle(results.length, false));
       resultsContainer.appendChild(guidance);
