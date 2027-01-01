@@ -120,6 +120,97 @@ test('POST /api/search-web uses the public HTML fallback without an API key', as
   assert.equal(request.options.redirect, 'error');
 });
 
+test('POST /api/search-web follows DDG continuation and caps unique results at 30', async () => {
+  const requests = [];
+  const htmlResponse = (html) => ({ ok: true, status: 200, text: async () => html });
+  const page = (start, count, hasNext) => {
+    const cards = Array.from({ length: count }, (_, index) => {
+      const number = start + index;
+      return `<a class="result__a" href="https://example.com/job-${number}">Offer ${number}</a>
+        <a class="result__snippet" href="#">Terms ${number}</a>`;
+    }).join('');
+    const nextOffset = start + count;
+    const form = hasNext ? `<form action="/html/" method="post">
+      <input type="hidden" name="q" value="student jobs">
+      <input type="hidden" name="s" value="${nextOffset}">
+      <input type="hidden" name="nextParams" value="">
+      <input type="hidden" name="v" value="l">
+      <input type="hidden" name="o" value="json">
+      <input type="hidden" name="dc" value="${nextOffset + 1}">
+      <input type="hidden" name="api" value="d.js">
+      <input type="hidden" name="vqd" value="test-vqd">
+      <input type="hidden" name="kl" value="wt-wt">
+    </form>` : '';
+    return `<!doctype html><html><body>${cards}${form}</body></html>`;
+  };
+
+  await withServer({
+    apiKey: '',
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      const parsed = new URL(url);
+      if (parsed.hostname !== 'html.duckduckgo.com') {
+        throw new Error(`Unexpected provider URL: ${url}`);
+      }
+      const offset = Number(parsed.searchParams.get('s') || 0);
+      if (offset === 0) return htmlResponse(page(0, 20, true));
+      if (offset === 20) return htmlResponse(page(20, 20, true));
+      if (offset === 40) return htmlResponse(page(40, 20, false));
+      throw new Error(`Unexpected offset: ${offset}`);
+    },
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student jobs', mode: 'web' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.provider, 'duckduckgo-html');
+    assert.equal(data.results.length, 30);
+    assert.equal(new Set(data.results.map((result) => result.url)).size, 30);
+    assert.deepEqual(data.results.map((result) => result.url), Array.from(
+      { length: 30 },
+      (_, index) => `https://example.com/job-${index}`,
+    ));
+  });
+
+  assert.equal(requests.length, 3);
+  for (const [index, request] of requests.slice(1).entries()) {
+    const url = new URL(request.url);
+    assert.equal(url.searchParams.get('s'), String((index + 1) * 20));
+    assert.equal(url.searchParams.get('vqd'), 'test-vqd');
+    assert.equal(url.searchParams.get('q'), 'student jobs');
+    assert.equal(request.options.redirect, 'error');
+  }
+});
+
+test('POST /api/search-web retries a transient DDG challenge once', async () => {
+  let calls = 0;
+  await withServer({
+    apiKey: '',
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 202, text: async () => 'Anomaly' };
+      return {
+        ok: true,
+        status: 200,
+        text: async () => `<!doctype html><html><body>
+          <a class="result__a" href="https://example.com/recovered">Recovered offer</a>
+          <a class="result__snippet" href="#">Real terms</a>
+        </body></html>`,
+      };
+    },
+  }, async (baseUrl) => {
+    const res = await postSearchJson(baseUrl, { query: 'student', mode: 'web' });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.deepEqual(data.results, [{
+      title: 'Recovered offer',
+      url: 'https://example.com/recovered',
+      description: 'Real terms',
+    }]);
+  });
+  assert.equal(calls, 2);
+});
+
 test('POST /api/search-web returns direct and fallback job offers in offers mode', async () => {
   let request;
   const html = `<!doctype html><html><body>
@@ -207,7 +298,7 @@ test('POST /api/search-web returns direct and fallback job offers in offers mode
   assert.match(firecrawlRequests[1].url, /api\.firecrawl\.dev\/v2\/search/);
   assert.deepEqual(JSON.parse(firecrawlRequests[1].options.body), {
     query: 'student zlecenie oferta pracy',
-    limit: 20,
+    limit: 60,
     sources: [{ type: 'web' }],
   });
 
@@ -386,7 +477,7 @@ test('POST /api/search-web returns a safe results list from a mocked Firecrawl r
   assert.equal(request.options.redirect, 'error');
   assert.deepEqual(JSON.parse(request.options.body), {
     query: 'student jobs',
-    limit: 5,
+    limit: 60,
     sources: [{ type: 'web' }],
   });
 });

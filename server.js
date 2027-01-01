@@ -8,11 +8,14 @@ import { createRateLimiter, getClientKey } from './src/rateLimit.js';
 import {
   htmlToText,
   parseDuckDuckGoResults,
+  parseDuckDuckGoNextPage,
   parsePracujJobOffers,
   isProviderChallenge,
   buildJobSearchQuery,
   classifySearchResults,
   filterRelevantSearchResults,
+  SEARCH_RESULT_LIMIT,
+  SEARCH_CANDIDATE_LIMIT,
 } from './src/web.js';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -25,11 +28,14 @@ const MAX_GRADBUDDY_RESPONSE_BYTES = 1_000_000;
 const FIRECRAWL_SEARCH_URL = 'https://api.firecrawl.dev/v2/search';
 const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
 const PUBLIC_SEARCH_URL = 'https://html.duckduckgo.com/html/';
+const DDG_READER_TARGET_URL = 'http://html.duckduckgo.com/html/';
+const JINA_READER_URL = 'https://r.jina.ai/';
+const MAX_DDG_PAGES = 6;
+const SEARCH_PROVIDER_RETRY_DELAY_MS = 1_000;
 const PRACUJ_SEARCH_BASE_URL = 'https://www.pracuj.pl/praca/';
 const SEARCH_QUERY_MAX_CHARS = 500;
-const SEARCH_RESULT_LIMIT = 5;
-const PRACUJ_OFFERS_CANDIDATE_LIMIT = 20;
-const PRACUJ_OFFERS_RESULT_LIMIT = 15;
+const PRACUJ_OFFERS_CANDIDATE_LIMIT = SEARCH_CANDIDATE_LIMIT;
+const PRACUJ_OFFERS_RESULT_LIMIT = SEARCH_RESULT_LIMIT;
 const MAX_SEARCH_RESPONSE_BYTES = 250_000;
 const MAX_JOB_SEARCH_RESPONSE_BYTES = 1_000_000;
 const MAX_FIRECRAWL_PAYLOAD_BYTES = MAX_MARKDOWN_BYTES * 2;
@@ -506,8 +512,159 @@ function normalizeSearchResults(payload, limit = SEARCH_RESULT_LIMIT) {
 }
 
 function presentSearchResults(results, mode) {
-  if (mode === 'web') return results;
-  return classifySearchResults(results, mode);
+  if (mode === 'web') return results.slice(0, SEARCH_RESULT_LIMIT);
+  return classifySearchResults(results, mode).slice(0, SEARCH_RESULT_LIMIT);
+}
+
+async function fetchDuckDuckGoDirectTarget(targetUrl, fetchImpl, timeoutMs) {
+  const response = await fetchImpl(targetUrl, {
+    headers: {
+      Accept: 'text/html,application/xhtml+xml',
+      'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
+      'User-Agent': 'Mozilla/5.0 (compatible; TermsLint/1.0)',
+    },
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
+  });
+  if (response.status === 202) throw new Error('SEARCH_PROVIDER_CHALLENGE');
+  if (!response.ok) throw new Error('UPSTREAM_ERROR');
+  const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
+  if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
+  return html;
+}
+
+async function fetchDuckDuckGoDirect(query, fetchImpl, timeoutMs) {
+  const searchUrl = new URL(PUBLIC_SEARCH_URL);
+  searchUrl.searchParams.set('q', query);
+  return fetchDuckDuckGoDirectTarget(searchUrl.toString(), fetchImpl, timeoutMs);
+}
+
+async function fetchDuckDuckGoReader(targetUrl, fetchImpl, timeoutMs) {
+  // Reader fetches the public no-JS page and returns its HTML. The HTTP target
+  // is intentional: DDG's no-JS endpoint is available through this reader flow,
+  // while the HTTPS endpoint can return a bot challenge to datacenter clients.
+  const response = await fetchImpl(`${JINA_READER_URL}${targetUrl}`, {
+    headers: {
+      Accept: 'text/html,application/xhtml+xml',
+      'X-Return-Format': 'html',
+      'X-No-Cache': 'true',
+      'User-Agent': 'TermsLint/1.0',
+    },
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
+  });
+  if (response.status === 202) throw new Error('SEARCH_PROVIDER_CHALLENGE');
+  if (!response.ok) throw new Error('UPSTREAM_ERROR');
+  const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
+  if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
+  return html;
+}
+
+function duckDuckGoReaderTarget(fields) {
+  const target = new URL(DDG_READER_TARGET_URL);
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(fields)) params.set(name, value);
+  target.search = params.toString();
+  return target.toString();
+}
+
+async function collectDuckDuckGoCandidates(firstHtml, firstItems, fetchImpl, timeoutMs) {
+  const items = [...firstItems];
+  let currentHtml = firstHtml;
+  let normalized = normalizeSearchResultItems(items, SEARCH_CANDIDATE_LIMIT);
+  let previousCount = normalized.length;
+
+  // A small fixture without a continuation form is a complete response. Live
+  // DDG pages have a Next form; follow it directly, using Reader only as a
+  // fallback, and never invent a page or fill missing slots with fabricated results.
+  for (let page = 1; page < MAX_DDG_PAGES; page += 1) {
+    if (normalized.length >= SEARCH_CANDIDATE_LIMIT) break;
+    const next = parseDuckDuckGoNextPage(currentHtml);
+    if (!next) break;
+    const nextTarget = new URL(PUBLIC_SEARCH_URL);
+    const nextParams = new URLSearchParams();
+    for (const [name, value] of Object.entries(next)) nextParams.set(name, value);
+    nextTarget.search = nextParams.toString();
+    let nextHtml;
+    try {
+      // Send the complete continuation form, including vqd. A bare s=10 GET
+      // is not equivalent to the form and can return the first page again.
+      nextHtml = await fetchDuckDuckGoDirectTarget(
+        nextTarget.toString(),
+        fetchImpl,
+        timeoutMs,
+      );
+    } catch {
+      try {
+        nextHtml = await fetchDuckDuckGoReader(
+          duckDuckGoReaderTarget(next),
+          fetchImpl,
+          timeoutMs,
+        );
+      } catch {
+        // Keep the real results already obtained. A later page is optional and
+        // must not turn a successful first response into a failed search.
+        break;
+      }
+    }
+    const nextItems = parseDuckDuckGoResults(nextHtml, SEARCH_CANDIDATE_LIMIT);
+    if (!nextItems) break;
+    items.push(...nextItems);
+    normalized = normalizeSearchResultItems(items, SEARCH_CANDIDATE_LIMIT);
+    currentHtml = nextHtml;
+    if (normalized.length >= SEARCH_CANDIDATE_LIMIT || normalized.length === previousCount) break;
+    previousCount = normalized.length;
+  }
+
+  return {
+    items: normalizeSearchResultItems(items, SEARCH_CANDIDATE_LIMIT),
+    provider: 'duckduckgo-html',
+  };
+}
+
+async function searchDuckDuckGoCandidates(query, fetchImpl, timeoutMs) {
+  let directHtml = null;
+  let directError = null;
+  try {
+    directHtml = await fetchDuckDuckGoDirect(query, fetchImpl, timeoutMs);
+  } catch (error) {
+    directError = error;
+  }
+
+  // A single short retry handles DDG's transient no-JS challenge without
+  // turning timeouts or persistent blocks into a long request loop.
+  if (directError?.message === 'SEARCH_PROVIDER_CHALLENGE') {
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_PROVIDER_RETRY_DELAY_MS));
+    try {
+      directHtml = await fetchDuckDuckGoDirect(query, fetchImpl, timeoutMs);
+      directError = null;
+    } catch (error) {
+      directHtml = null;
+      directError = error;
+    }
+  }
+
+  if (directHtml !== null) {
+    const directItems = parseDuckDuckGoResults(directHtml, SEARCH_CANDIDATE_LIMIT);
+    if (directItems) return collectDuckDuckGoCandidates(directHtml, directItems, fetchImpl, timeoutMs);
+  }
+
+  try {
+    const firstTarget = new URL(DDG_READER_TARGET_URL);
+    firstTarget.searchParams.set('q', query);
+    const html = await fetchDuckDuckGoReader(firstTarget.toString(), fetchImpl, timeoutMs);
+    const items = parseDuckDuckGoResults(html, SEARCH_CANDIDATE_LIMIT);
+    if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
+    return await collectDuckDuckGoCandidates(html, items, fetchImpl, timeoutMs);
+  } catch (error) {
+    // Prefer the reader's error when the direct request was blocked; otherwise
+    // retain the original direct-provider failure for the existing API mapping.
+    if (directError?.message === 'SEARCH_PROVIDER_CHALLENGE'
+      || error?.message === 'SEARCH_PROVIDER_CHALLENGE') {
+      throw new Error('SEARCH_PROVIDER_CHALLENGE');
+    }
+    throw directError || error;
+  }
 }
 
 async function readLimitedText(response, maxBytes, errorCode) {
@@ -533,7 +690,7 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
   }
   const html = await readLimitedText(response, MAX_JOB_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
   if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
-  const items = parsePracujJobOffers(html);
+  const items = parsePracujJobOffers(html, PRACUJ_OFFERS_CANDIDATE_LIMIT);
   if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
   // Normalize and deduplicate a bounded candidate set before filtering. The
   // final response has a separate limit so irrelevant cards at the top do not
@@ -549,27 +706,10 @@ async function searchPracujOffers(query, fetchImpl, timeoutMs) {
 async function searchJobFallback(query, apiKey, fetchImpl, timeoutMs) {
   const providerQuery = buildJobSearchQuery(query);
   if (!apiKey) {
-    const searchUrl = new URL(PUBLIC_SEARCH_URL);
-    searchUrl.searchParams.set('q', providerQuery);
-    const response = await fetchImpl(searchUrl.toString(), {
-      headers: {
-        Accept: 'text/html,application/xhtml+xml',
-        'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
-        'User-Agent': 'Mozilla/5.0 (compatible; TermsLint/1.0)',
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-      redirect: 'error',
-    });
-    if (response.status === 202) throw new Error('SEARCH_PROVIDER_CHALLENGE');
-    if (!response.ok) throw new Error('UPSTREAM_ERROR');
-    const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
-    if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
-    const items = parseDuckDuckGoResults(html);
-    if (!items) throw new Error('INVALID_UPSTREAM_RESPONSE');
-    const normalized = normalizeSearchResultItems(items, 20);
+    const fallback = await searchDuckDuckGoCandidates(providerQuery, fetchImpl, timeoutMs);
     return {
-      results: presentSearchResults(normalized, 'job'),
-      provider: 'duckduckgo-html',
+      results: presentSearchResults(fallback.items, 'job'),
+      provider: fallback.provider,
     };
   }
 
@@ -582,7 +722,7 @@ async function searchJobFallback(query, apiKey, fetchImpl, timeoutMs) {
     },
     body: JSON.stringify({
       query: providerQuery,
-      limit: 20,
+      limit: SEARCH_CANDIDATE_LIMIT,
       sources: [{ type: 'web' }],
     }),
     signal: AbortSignal.timeout(timeoutMs),
@@ -590,7 +730,7 @@ async function searchJobFallback(query, apiKey, fetchImpl, timeoutMs) {
   });
   const payload = await readFirecrawlPayload(response);
   if (!response.ok || payload?.success === false) throw new Error('UPSTREAM_ERROR');
-  const normalized = normalizeSearchResults(payload, 20);
+  const normalized = normalizeSearchResults(payload, SEARCH_CANDIDATE_LIMIT);
   if (!normalized) throw new Error('INVALID_UPSTREAM_RESPONSE');
   return {
     results: presentSearchResults(normalized, 'job'),
@@ -952,42 +1092,15 @@ export function createAppHandler({
           // Firecrawl is optional. DuckDuckGo's public HTML results provide a
           // real search fallback without an API key or Firecrawl credits.
           try {
-            const searchUrl = new URL(PUBLIC_SEARCH_URL);
-            searchUrl.searchParams.set('q', providerQuery);
-            const response = await fetchImpl(searchUrl.toString(), {
-              headers: {
-                Accept: 'text/html,application/xhtml+xml',
-                'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
-                'User-Agent': 'Mozilla/5.0 (compatible; TermsLint/1.0)',
-              },
-              signal: AbortSignal.timeout(fetchTimeoutMs),
-              redirect: 'error',
-            });
-            if (response.status === 202) throw new Error('SEARCH_PROVIDER_CHALLENGE');
-            if (!response.ok) {
-              sendJson(res, 502, {
-                ok: false,
-                errorCode: 'SEARCH_UNAVAILABLE',
-                error: 'Web search is temporarily unavailable. Try a public link or paste the offer text.',
-              });
-              return;
-            }
-            const html = await readLimitedText(response, MAX_SEARCH_RESPONSE_BYTES, 'SEARCH_RESPONSE_TOO_LARGE');
-            if (isProviderChallenge(html)) throw new Error('SEARCH_PROVIDER_CHALLENGE');
-            const items = parseDuckDuckGoResults(html);
-            if (!items) {
-              sendJson(res, 502, {
-                ok: false,
-                errorCode: 'INVALID_UPSTREAM_RESPONSE',
-                error: 'The search provider returned an unreadable response. Try again or paste the offer text.',
-              });
-              return;
-            }
-            const normalized = normalizeSearchResultItems(items, searchMode === 'web' ? SEARCH_RESULT_LIMIT : 20);
+            const fallback = await searchDuckDuckGoCandidates(
+              providerQuery,
+              fetchImpl,
+              fetchTimeoutMs,
+            );
             sendJson(res, 200, {
               ok: true,
-              results: presentSearchResults(normalized, searchMode),
-              provider: 'duckduckgo-html',
+              results: presentSearchResults(fallback.items, searchMode),
+              provider: fallback.provider,
               ...(searchMode === 'web' ? {} : { searchType: searchMode }),
             });
           } catch (error) {
@@ -1010,7 +1123,7 @@ export function createAppHandler({
             },
             body: JSON.stringify({
               query: providerQuery,
-              limit: searchMode === 'web' ? SEARCH_RESULT_LIMIT : 20,
+              limit: SEARCH_CANDIDATE_LIMIT,
               sources: [{ type: 'web' }],
             }),
             signal: AbortSignal.timeout(fetchTimeoutMs),
@@ -1026,7 +1139,7 @@ export function createAppHandler({
             return;
           }
 
-          const normalized = normalizeSearchResults(payload, searchMode === 'web' ? SEARCH_RESULT_LIMIT : 20);
+          const normalized = normalizeSearchResults(payload, SEARCH_CANDIDATE_LIMIT);
           if (!normalized) {
             sendJson(res, 502, {
               ok: false,

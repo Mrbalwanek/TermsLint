@@ -2,6 +2,11 @@
 // These functions only parse data returned by a provider; they never execute
 // provider-supplied markup or scripts.
 
+// Public responses are capped at 30 results. Keep a larger candidate set so
+// filtering and deduplication do not hide relevant results later in a page.
+export const SEARCH_RESULT_LIMIT = 30;
+export const SEARCH_CANDIDATE_LIMIT = SEARCH_RESULT_LIMIT * 2;
+
 const NAMED_ENTITIES = {
   amp: '&',
   apos: "'",
@@ -111,6 +116,19 @@ function htmlAttribute(attributes, name) {
   return match ? decodeEntities(match[1] ?? match[2] ?? match[3] ?? '') : '';
 }
 
+function isDuckDuckGoAdUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (!/(^|\.)duckduckgo\.com$/i.test(parsed.hostname)) return false;
+    return parsed.pathname === '/y.js'
+      || parsed.pathname === '/r.js'
+      || parsed.pathname.startsWith('/l/')
+      || ['ad_domain', 'ad_provider', 'ad_type'].some((name) => parsed.searchParams.has(name));
+  } catch {
+    return false;
+  }
+}
+
 export function isProviderChallenge(html) {
   const text = htmlToText(html);
   return /(?:\bcaptcha\b|\bchallenge\b|\banomaly\b|verify your browser|sprawdź, czy nie jesteś robotem|just a moment)/i.test(text)
@@ -119,7 +137,7 @@ export function isProviderChallenge(html) {
 
 // DuckDuckGo's HTML result page is used only as a no-key fallback. Pair title
 // and snippet anchors by their result order and unwrap its uddg redirect links.
-export function parseDuckDuckGoResults(html) {
+export function parseDuckDuckGoResults(html, limit = SEARCH_RESULT_LIMIT) {
   if (typeof html !== 'string' || !/<html\b/i.test(html)) return null;
   if (isProviderChallenge(html)) return null;
 
@@ -150,9 +168,12 @@ export function parseDuckDuckGoResults(html) {
 
   const seenUrls = new Set();
   const results = [];
-  for (let index = 0; index < titles.length && results.length < 20; index += 1) {
+  for (let index = 0; index < titles.length && results.length < limit; index += 1) {
     const item = titles[index];
-    if (!item.url || seenUrls.has(item.url)) continue;
+    // DuckDuckGo marks sponsored cards with the same result__a class as
+    // organic results. Their redirects point back to y.js/r.js or contain ad
+    // parameters; they are not web offers and must not consume the 30 slots.
+    if (!item.url || isDuckDuckGoAdUrl(item.url) || seenUrls.has(item.url)) continue;
     seenUrls.add(item.url);
     results.push({
       title: item.title || item.url,
@@ -161,6 +182,30 @@ export function parseDuckDuckGoResults(html) {
     });
   }
   return results;
+}
+
+const DUCKDUCKGO_NEXT_FIELDS = new Set([
+  'q', 's', 'nextParams', 'v', 'o', 'dc', 'api', 'vqd', 'kl', 'df', 'b',
+]);
+
+// The no-JS DDG page supplies a Next form instead of an ordinary page link.
+// Keep only the documented continuation fields; provider markup is data, never
+// executable content. The form's vqd and offset are required for page two.
+export function parseDuckDuckGoNextPage(html) {
+  if (typeof html !== 'string' || !/<html\b/i.test(html)) return null;
+  const forms = [...html.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/gi)];
+  for (let index = forms.length - 1; index >= 0; index -= 1) {
+    const fields = {};
+    for (const input of forms[index][1].matchAll(/<input\b([^>]*)>/gi)) {
+      const name = htmlAttribute(input[1], 'name');
+      if (!DUCKDUCKGO_NEXT_FIELDS.has(name)) continue;
+      const type = htmlAttribute(input[1], 'type').toLowerCase();
+      if (type && type !== 'hidden' && type !== 'text') continue;
+      fields[name] = htmlAttribute(input[1], 'value');
+    }
+    if (fields.q && fields.s && fields.vqd) return fields;
+  }
+  return null;
 }
 
 function testElementText(html, testId) {
@@ -174,7 +219,7 @@ function testElementText(html, testId) {
 // Pracuj.pl exposes public offer cards with stable data-test attributes. Parse
 // only those cards; never treat a general search result or company profile as
 // a job offer. The parser returns data only and never executes page markup.
-export function parsePracujJobOffers(html) {
+export function parsePracujJobOffers(html, limit = SEARCH_RESULT_LIMIT) {
   if (typeof html !== 'string' || !/<html\b/i.test(html)) return null;
   if (isProviderChallenge(html)) return null;
   const hasOfferSection = /data-test\s*=\s*["'](?:section-offers|default-offer|positioned-offer)["']/i.test(html);
@@ -187,7 +232,7 @@ export function parsePracujJobOffers(html) {
   const results = [];
   const seenUrls = new Set();
 
-  for (let index = 0; index < matches.length && results.length < 20; index += 1) {
+  for (let index = 0; index < matches.length && results.length < limit; index += 1) {
     const match = matches[index];
     const title = htmlToText(match[2]).trim();
     const rawUrl = htmlAttribute(match[1], 'href');

@@ -8,6 +8,7 @@ import {
   filterSearchResults,
   htmlToText,
   parseDuckDuckGoResults,
+  parseDuckDuckGoNextPage,
   parsePracujJobOffers,
   trimRelatedListings,
 } from '../src/web.js';
@@ -64,6 +65,48 @@ test('DuckDuckGo fallback unwraps redirects and pairs titles with snippets', () 
   }]);
   assert.equal(parseDuckDuckGoResults('<html><body>captcha</body></html>'), null);
   assert.equal(decodeEntities('&#x1F600;'), '😀');
+});
+
+test('DuckDuckGo parser excludes sponsored cards and reads the continuation form', () => {
+  const html = `<!doctype html><html><body>
+    <div class="result result--ad">
+      <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fduckduckgo.com%2Fy.js%3Fad_domain%3Dexample.com">Sponsored</a>
+      <a class="result__snippet" href="#">Advertisement</a>
+    </div>
+    <div class="result">
+      <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fjob">Organic offer</a>
+      <a class="result__snippet" href="#">Real offer terms</a>
+    </div>
+    <form action="/html/" method="post">
+      <input type="hidden" name="q" value="student jobs">
+      <input type="hidden" name="s" value="10">
+      <input type="hidden" name="nextParams" value="">
+      <input type="hidden" name="v" value="l">
+      <input type="hidden" name="o" value="json">
+      <input type="hidden" name="dc" value="11">
+      <input type="hidden" name="api" value="d.js">
+      <input type="hidden" name="vqd" value="test-vqd">
+      <input type="hidden" name="kl" value="wt-wt">
+      <input type="submit" value="Next">
+    </form>
+  </body></html>`;
+  assert.deepEqual(parseDuckDuckGoResults(html), [{
+    title: 'Organic offer',
+    url: 'https://example.com/job',
+    description: 'Real offer terms',
+  }]);
+  assert.deepEqual(parseDuckDuckGoNextPage(html), {
+    q: 'student jobs',
+    s: '10',
+    nextParams: '',
+    v: 'l',
+    o: 'json',
+    dc: '11',
+    api: 'd.js',
+    vqd: 'test-vqd',
+    kl: 'wt-wt',
+  });
+  assert.equal(parseDuckDuckGoNextPage('<html><body>No results</body></html>'), null);
 });
 
 test('Pracuj parser returns offer cards and filters non-offer links', () => {

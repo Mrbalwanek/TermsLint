@@ -162,7 +162,7 @@ test('Pracuj API filters candidates before limiting and returns unique relevant 
       <a data-test="link-offer-title" href="https://www.pracuj.pl/praca/telefoniczny-doradca-${index}-oferta,oferta,${index}">Telefoniczny doradca ${index}</a>
       <div data-test="offer-additional-info-1">Umowa o pracę, Umowa zlecenie</div>
     </div>`);
-  const relevantCards = Array.from({ length: 25 }, (_, index) => {
+  const relevantCards = Array.from({ length: 35 }, (_, index) => {
     const id = index + 1;
     return `
     <div data-test="default-offer">
@@ -194,8 +194,8 @@ test('Pracuj API filters candidates before limiting and returns unique relevant 
     });
     assert.equal(res.status, 200);
     const data = await res.json();
-    assert.equal(data.results.length, 15);
-    assert.equal(new Set(data.results.map((result) => result.url)).size, 15);
+    assert.equal(data.results.length, 30);
+    assert.equal(new Set(data.results.map((result) => result.url)).size, 30);
     assert.ok(data.results.every((result) => (
       result.title.startsWith('Student zlecenie ')
       && result.url.includes('student-zlecenie-')

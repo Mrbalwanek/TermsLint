@@ -66,7 +66,7 @@ Copy-Item .env.example .env
 
 The example file contains a blank `FIRECRAWL_API_KEY` and `PORT=3000`.
 
-Firecrawl is optional. If you add a key, general `web`/`job`/`scholarship` searches use Firecrawl `/v2/search`, and URL fetching uses `/v2/scrape`. Without a key, general search uses the public DuckDuckGo HTML endpoint and fetching uses the server’s direct public-page reader. Pracuj.pl Job Offers search (`offers`) parses Pracuj.pl directly and does not call Firecrawl. GradBuddy is a separate external service used only by the US College Plan module.
+Firecrawl is optional. If you add a key, general `web`/`job`/`scholarship` searches use Firecrawl `/v2/search`, and URL fetching uses `/v2/scrape`. Without a key, general search uses the public DuckDuckGo HTML endpoint and fetching uses the server’s direct public-page reader. DuckDuckGo continuation forms are followed with their `vqd` offset, with one delayed retry for a transient challenge; if that transport fails, the optional Jina Reader fallback can read the same public no-JS page (the query is sent to that third-party reader only in this fallback). Persistent provider blocks return a safe error rather than fabricated results. Pracuj.pl Job Offers search (`offers`) parses Pracuj.pl directly and does not call Firecrawl. GradBuddy is a separate external service used only by the US College Plan module.
 
 ### Test and start
 
@@ -149,7 +149,7 @@ The server exposes JSON endpoints under `/api` and serves static files from `pub
 | `job` | Searches a general job index with a short `oferta pracy` query and labels results as `likely_listing`, `search_list`, or `article_or_info`. Aggregator/search-list pages rank below individual offers. |
 | `scholarship` | Searches a general scholarship index with the same labels; PDF and `/aktualnosci/` results are preserved. |
 
-Results look like `{ title, url, description, category? }`. `job` and `scholarship` can return up to 20 normalized results; `web` uses the default limit of 5. `offers` examines up to 20 Pracuj.pl candidates, filters and deduplicates them, and returns at most 15 relevant results. In the browser, Job Offers uses `offers` first and `job` only as a fallback.
+Results look like `{ title, url, description, category? }`. Each mode examines up to 60 normalized candidates, deduplicates them, and returns at most 30 real provider results. `offers` examines up to 60 Pracuj.pl candidates, filters loosely related multi-term cards, and returns at most 30 relevant results. DuckDuckGo pagination can examine up to six pages; sponsored cards, private/login-walled URLs, and duplicates are excluded. Missing results are never replaced with synthetic cards. In the browser, Job Offers uses `offers` first and `job` only as a fallback.
 
 For example:
 
@@ -201,9 +201,9 @@ npm run test:ui
 
 The Node.js tests use `node --test`, injected fetch/DNS mocks, and local HTTP servers. The Playwright tests use mocked browser API responses. You do not need a real Firecrawl key or credits.
 
-Current version: **126/126 Node.js tests passing** and **20/20 Playwright browser tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, real-listing income/range/document/eligibility and missing-context parsing, scholarship status/deadline colors, aligned context controls, scholarship search clearing without source switching, scroll-stable pagination, scholarship clear/reset, GradBuddy, server/SSRF protections, search classification/filtering, three-card pagination, 220-character result descriptions, aggregator/search-list labeling, and UI token checks.
+Current version: **129/129 Node.js tests passing** and **23/23 Playwright browser tests passing**. Coverage includes offer parsing and overrides, date and birthday boundaries, minimum-wage rules, ZUS/PIT matrices, exact quotes, scholarship evaluation, real-listing income/range/document/eligibility and missing-context parsing, scholarship status/deadline colors, aligned context controls, scholarship search clearing without source switching, scroll-stable pagination, scholarship clear/reset, GradBuddy, server/SSRF protections, search classification/filtering, three-card pagination, 220-character result descriptions, aggregator/search-list labeling, and UI token checks.
 
-Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, a real Pracuj.pl offers probe returned HTTP 200; provider result counts can vary.
+Chromium smoke checks with mocked API responses also cover Pracuj-first search, fallback search, filtering, fetch-failure recovery, and truthful empty states. During validation, real API probes returned HTTP 200 with 30 unique results for `web`, `job`, `offers`, and `scholarship` queries; provider result counts can vary when an upstream page is unavailable.
 
 ## AI disclosure
 
