@@ -2,6 +2,8 @@
 // Extracts raw cues and exact quotes only — never makes legal verdicts.
 // Note: returns payMin/payMax (not grossMinPay) because gross/net may be unknown.
 
+import { findUnnegatedMatch, hasImmediateNegation } from './negation.js';
+
 const LEFT_BOUNDARY = '(?:^|[\\s(,;:])';
 const PL_WORD_END = '(?![a-ząćęłńóśźż])';
 const NUMBER_PATTERN = String.raw`(?:\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,2})?|[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)`;
@@ -43,7 +45,7 @@ const PHRASE_PATTERNS = [
     tag: 'upfront_fee',
     regex:
       /wp[łl]at[a-ząćęłńóśźż]*\s+(?:w[łl]asn|wpisow|rejestracyjn)[a-ząćęłńóśźż]*|op[łl]at[a-ząćęłńóśźż]*\s+(?:wpisow|rejestracyjn)[a-ząćęłńóśźż]*|op[łl]at[a-ząćęłńóśźż]*\s+za\s+szkolenie|zestaw\s+startowy|upfront\s+fee|registration\s+fee|starter\s+kit/gi,
-    negateBefore: new RegExp(`${LEFT_BOUNDARY}(?:brak|bez|nie\\s+ma|no|without)\\s*$`, 'i'),
+    negateBefore: new RegExp(`${LEFT_BOUNDARY}(?:brak|bez|nie\\s+ma|no|without|nie\\s+(?:(?:jest|ma)\\s+)?wymag\\w*|nie\\s+ma\\s+wymog\\w*|bez\\s+wymog\\w*)\\s*$`, 'i'),
   },
   {
     tag: 'commission_only',
@@ -90,7 +92,7 @@ function detectContractTypes(text) {
   const matched = [];
   const contractQuotes = [];
   for (const item of CONTRACT_PATTERNS) {
-    const match = text.match(item.regex);
+    const match = findUnnegatedMatch(text, item.regex);
     if (match) {
       matched.push(item.type);
       contractQuotes.push({ type: item.type, quote: match[0].trim() });
@@ -106,8 +108,8 @@ function detectContractTypes(text) {
 }
 
 function detectGrossNet(text) {
-  const grossMatch = text.match(/brutto|(?<![a-z])gross(?![a-z])/i);
-  const netMatch = text.match(/netto|na\s+r[ęe]k[ęe]|take[- ]home|(?<![a-z])net(?![a-z])/i);
+  const grossMatch = findUnnegatedMatch(text, /brutto|(?<![a-z])gross(?![a-z])/i);
+  const netMatch = findUnnegatedMatch(text, /netto|na\s+r[ęe]k[ęe]|take[- ]home|(?<![a-z])net(?![a-z])/i);
   if (grossMatch && !netMatch) return { value: 'gross', quote: grossMatch[0].trim() };
   if (netMatch && !grossMatch) return { value: 'net', quote: netMatch[0].trim() };
   return { value: 'unknown', quote: null };
@@ -120,7 +122,7 @@ function detectHourlyPay(text) {
   const unitPart = `(?:\\/\\s*|\\s+(?:na|per|za)\\s+)(?:godzin[ęe]|godz\\.?|hour|hr|h)${PL_WORD_END}`;
 
   const rangeRegex = new RegExp(`${numPart}\\s*(?:[-–—]|do|to)\\s*${numPart}\\s*${currencyPart}${unitPart}`, 'i');
-  const rangeMatch = text.match(rangeRegex);
+  const rangeMatch = findUnnegatedMatch(text, rangeRegex);
   if (rangeMatch) {
     const a = parseNumber(rangeMatch[1]);
     const b = parseNumber(rangeMatch[2]);
@@ -130,7 +132,7 @@ function detectHourlyPay(text) {
   }
 
   const singleRegex = new RegExp(`${numPart}\\s*${currencyPart}${unitPart}`, 'i');
-  const singleMatch = text.match(singleRegex);
+  const singleMatch = findUnnegatedMatch(text, singleRegex);
   if (singleMatch) {
     const value = parseNumber(singleMatch[1]);
     if (value !== null) {
@@ -149,7 +151,7 @@ function detectMonthlyPay(text) {
     `(?:\\/\\s*|\\s+(?:na|per|za)\\s+|\\s+)(?:miesi[ęe]cznie|miesi[aą]c|mies\\.?|m-c|mc|monthly|month|mo)${PL_WORD_END}`;
 
   const rangeRegex = new RegExp(`${numPart}\\s*(?:[-–—]|do|to)\\s*${numPart}\\s*${currencyPart}${unitPart}`, 'i');
-  const rangeMatch = text.match(rangeRegex);
+  const rangeMatch = findUnnegatedMatch(text, rangeRegex);
   if (rangeMatch) {
     const a = parseNumber(rangeMatch[1]);
     const b = parseNumber(rangeMatch[2]);
@@ -159,7 +161,7 @@ function detectMonthlyPay(text) {
   }
 
   const singleRegex = new RegExp(`${numPart}\\s*${currencyPart}${unitPart}`, 'i');
-  const singleMatch = text.match(singleRegex);
+  const singleMatch = findUnnegatedMatch(text, singleRegex);
   if (singleMatch) {
     const value = parseNumber(singleMatch[1]);
     if (value !== null) {
@@ -206,7 +208,8 @@ function detectPay(text) {
 }
 
 function detectWeeklyHours(text) {
-  const match = text.match(
+  const match = findUnnegatedMatch(
+    text,
     new RegExp(
       `(?<![\\d.,])(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*(?:godzin[yęe]?|godz\\.?|hours?|hrs?|h)(?:\\s*\\/\\s*|\\s+(?:na|per|w)\\s+|\\s+)(?:tygodniowo|tydzie[ńn]|tydz\\.?|tyg\\.?|week|wk)${PL_WORD_END}`,
       'i',
@@ -227,7 +230,7 @@ function detectFte(text) {
     },
   ];
   for (const item of patterns) {
-    const match = text.match(item.regex);
+    const match = findUnnegatedMatch(text, item.regex);
     if (!match || match.index === undefined) continue;
     if (item.negateBefore) {
       const before = text.slice(Math.max(0, match.index - 30), match.index);
@@ -247,6 +250,7 @@ function detectPhrases(text) {
       const before = text.slice(Math.max(0, match.index - 35), match.index);
       const after = text.slice(match.index + match[0].length, match.index + match[0].length + 35);
 
+      if (hasImmediateNegation(before)) continue;
       if (pattern.negateBefore && pattern.negateBefore.test(before)) continue;
       if (pattern.negateAfter && pattern.negateAfter.test(after)) continue;
 

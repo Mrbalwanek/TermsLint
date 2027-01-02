@@ -1,6 +1,8 @@
 // Deterministic parser for Polish and English scholarship posts/regulations.
 // It extracts evidence quotes; it does not decide eligibility by itself.
 
+import { hasImmediateNegation } from './negation.js';
+
 const PL_MONTHS = {
   stycznia: '01', styczen: '01', 'styczeń': '01',
   lutego: '02', luty: '02',
@@ -102,6 +104,11 @@ function isValidIsoDate(iso) {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
+function hasDeadlineNegation(before) {
+  return hasImmediateNegation(before)
+    || /(?:^|[\s(,;:])(?:(?:nie|bez)\s+(?:ma\s+)?terminu|no\s+deadline|not\s+a\s+deadline)\s*$/i.test(before);
+}
+
 function parseNumber(raw) {
   if (!raw) return null;
   let normalized = raw.replace(/[\s\u00a0]+/g, '');
@@ -121,6 +128,9 @@ function parseNumber(raw) {
 function extractDeadlines(text) {
   const found = [];
   const seen = new Set();
+  const isNegated = (match) => hasDeadlineNegation(
+    text.slice(Math.max(0, match.index - 35), match.index),
+  );
   const pushDate = (iso, quote) => {
     if (!isValidIsoDate(iso) || seen.has(iso)) return;
     seen.add(iso);
@@ -128,12 +138,15 @@ function extractDeadlines(text) {
   };
 
   for (const m of text.matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g)) {
+    if (isNegated(m)) continue;
     pushDate(`${m[1]}-${m[2]}-${m[3]}`, m[0]);
   }
   for (const m of text.matchAll(/(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/g)) {
+    if (isNegated(m)) continue;
     pushDate(`${m[3]}-${pad2(m[2])}-${pad2(m[1])}`, m[0]);
   }
   for (const m of text.matchAll(/(?<!\d)(\d{1,2})-(\d{1,2})-(\d{4})(?!\d)/g)) {
+    if (isNegated(m)) continue;
     pushDate(`${m[3]}-${pad2(m[2])}-${pad2(m[1])}`, m[0]);
   }
 
@@ -146,6 +159,7 @@ function extractDeadlines(text) {
     'gi',
   );
   for (const m of text.matchAll(dayMonthRegex)) {
+    if (isNegated(m)) continue;
     const month = MONTHS[m[2].toLowerCase()];
     if (month) pushDate(`${m[3]}-${month}-${pad2(m[1])}`, m[0]);
   }
@@ -155,6 +169,7 @@ function extractDeadlines(text) {
     'gi',
   );
   for (const m of text.matchAll(monthDayRegex)) {
+    if (isNegated(m)) continue;
     const month = MONTHS[m[1].toLowerCase()];
     if (month) pushDate(`${m[3]}-${month}-${pad2(m[2])}`, m[0]);
   }
@@ -203,10 +218,16 @@ function isIncomeAmountContext(context) {
 }
 
 function inferPeriod(context) {
-  if (/miesi[ęe]czne\s+(?:stawki|kwoty|wyp[łl]aty)|stawki\s+miesi[ęe]czne|miesi[ęe]cznie|monthly|per\s+month/i.test(context.full)) {
+  // Do not let a period attached to one coordinated amount leak onto its
+  // neighbours ("500 zł i 600 zł miesięcznie").
+  const conjunction = /\s+(?:i|oraz|and|or)\s+/i;
+  const before = context.before.split(conjunction).pop() || '';
+  const after = context.after.split(conjunction)[0] || '';
+  const localContext = `${before} ${after}`;
+  if (/miesi[ęe]czne\s+(?:stawki|kwoty|wyp[łl]aty)|stawki\s+miesi[ęe]czne|miesi[ęe]cznie|monthly|per\s+month/i.test(localContext)) {
     return 'monthly';
   }
-  if (/roczn[ey]\s+(?:stawki|kwoty|wyp[łl]aty)|stawki\s+roczne|rocznie|yearly|per\s+year/i.test(context.full)) {
+  if (/roczn[ey]\s+(?:stawki|kwoty|wyp[łl]aty)|stawki\s+roczne|rocznie|yearly|per\s+year/i.test(localContext)) {
     return 'yearly';
   }
   return 'one_time_or_unspecified';
@@ -234,12 +255,14 @@ function extractAmounts(text) {
   );
 
   const addAmount = (match, isRange = false) => {
+    const before = text.slice(Math.max(0, match.index - 35), match.index);
+    if (hasImmediateNegation(before)) return;
     const context = textContext(text, match.index, match[0].length, isRange);
     if (isIncomeAmountContext(context)) return;
-    const rawValue = isRange ? match.groups.max : match.groups.value;
-    const value = parseNumber(rawValue);
-    const minValue = isRange ? parseNumber(match.groups.min) : null;
-    if (value === null || (isRange && minValue === null)) return;
+    const firstValue = isRange ? parseNumber(match.groups.min) : null;
+    const secondValue = parseNumber(isRange ? match.groups.max : match.groups.value);
+    if (secondValue === null || (isRange && firstValue === null)) return;
+    const value = isRange ? Math.max(firstValue, secondValue) : secondValue;
     const period = match.groups.period
       ? normalizePeriod(match.groups.period)
       : inferPeriod(context);
@@ -250,8 +273,8 @@ function extractAmounts(text) {
       quote: match[0].trim(),
     };
     if (isRange) {
-      amount.minValue = minValue;
-      amount.maxValue = value;
+      amount.minValue = Math.min(firstValue, secondValue);
+      amount.maxValue = Math.max(firstValue, secondValue);
       amount.isRange = true;
     }
     found.push({ index: match.index, amount });
@@ -293,6 +316,8 @@ function extractAmounts(text) {
 function extractMinGpa(text) {
   const regex = /(?:[śs]redni[aąe](?:\s+ocen)?|gpa|average\s+(?:grade|score)|minimum\s+average)[^0-9]{0,30}(\d+(?:[.,]\d{1,2})?)(?:\s*\/\s*\d+(?:[.,]\d{1,2})?)?/gi;
   for (const match of text.matchAll(regex)) {
+    const before = text.slice(Math.max(0, match.index - 35), match.index);
+    if (hasImmediateNegation(before)) continue;
     const quote = match[0].trim();
     if (/(?:miesi|month|amount|kwot|z[łl]|pln|eur|usd|€|\$)/i.test(quote)) continue;
     const value = parseNumber(match[1]);
@@ -350,6 +375,8 @@ function extractEligibility(text) {
   for (const item of ELIGIBILITY_PATTERNS) {
     const regex = new RegExp(item.regex.source, item.regex.flags);
     for (const match of text.matchAll(regex)) {
+      const before = text.slice(Math.max(0, match.index - 35), match.index);
+      if (hasImmediateNegation(before)) continue;
       if (item.tag === 'high_school_only') {
         const context = textContext(text, match.index, match[0].length, true);
         const includesPrimary = /szk[óo][łl]\s+podstawowych/i.test(context.full);

@@ -104,8 +104,9 @@ These are working references, not a legal verification. Check current official t
   - Missing-field flags have `quote: null`; text-matched flags have exact `quote` present in `rawText`.
   - Override validation rejects unknown/invalid fields; explicit `null` clears parsed values; deprecated `grossMinPay`/`grossMaxPay` names map to `payMin`/`payMax`.
   - Unknown ZUS or PIT prevents `no_flags_found`; info flags produce `needs_review`; unsupported contract/pay combinations produce review flags.
+- **Regression tests (`tests/regressions.test.js`, via `node --test`):** immediate negation, reversed scholarship ranges, period inference, DuckDuckGo snippet/URL safety, and search-list URL classification.
 - **UI tests (`tests/ui-tokens.test.js` via `node --test`, and `tests/ui-accessibility.spec.js` via Playwright):**
   - CSS files only use colors declared in `public/tokens.css`.
   - Browser flows cover three-card pagination with preserved scroll position, filtering, 220-character result descriptions, aggregator-only job results hidden behind an optional toggle with refinement guidance, aggregator/search-list labeling when shown and in scholarship mode, language switching, accessibility, scholarship status/deadline colors, aligned context controls, scholarship search clearing without source switching, and the scholarship clear/reset action.
 
-The full suite also covers parser, server, scholarships (including the real-listing regression for income thresholds, monthly ranges, document/adult-wording false positives, and missing education/GPA context), and GradBuddy; current result: **130/130 Node.js tests passing** and **23/23 Playwright browser tests passing**.
+The full suite also covers parser, server, scholarships (including the real-listing regression for income thresholds, monthly ranges, document/adult-wording false positives, and missing education/GPA context), and GradBuddy; current result: **142/142 Node.js tests passing** and **23/23 Playwright browser tests passing**.

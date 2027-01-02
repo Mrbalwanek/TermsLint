@@ -97,6 +97,18 @@ export function trimRelatedListings(rawText) {
   return { text, trimmed: true };
 }
 
+function safeTargetUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:')
+      && !parsed.username && !parsed.password) return rawUrl;
+  } catch {
+    // Keep relative provider links for the server's normal URL validation.
+    if (rawUrl && !rawUrl.includes(':')) return rawUrl;
+  }
+  return '';
+}
+
 function duckDuckGoTarget(rawHref) {
   const href = decodeEntities(rawHref).trim();
   if (!href) return '';
@@ -104,15 +116,15 @@ function duckDuckGoTarget(rawHref) {
     const parsed = new URL(href, 'https://duckduckgo.com');
     const isRedirect = /(^|\.)duckduckgo\.com$/i.test(parsed.hostname)
       && parsed.pathname.startsWith('/l/');
-    const target = isRedirect ? parsed.searchParams.get('uddg') : '';
-    return target || href;
+    const target = isRedirect ? parsed.searchParams.get('uddg') : href;
+    return target ? safeTargetUrl(target) : '';
   } catch {
     return '';
   }
 }
 
 function htmlAttribute(attributes, name) {
-  const match = attributes.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  const match = attributes.match(new RegExp(`\\b${name}\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))`, 'i'));
   return match ? decodeEntities(match[1] ?? match[2] ?? match[3] ?? '') : '';
 }
 
@@ -142,24 +154,15 @@ export function parseDuckDuckGoResults(html, limit = SEARCH_RESULT_LIMIT) {
   if (isProviderChallenge(html)) return null;
 
   const titles = [];
-  const snippets = [];
   for (const match of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
     const classes = htmlAttribute(match[1], 'class');
     if (/(?:^|\s)result__a(?:\s|$)/.test(classes)) {
       titles.push({
         title: htmlToText(match[2]),
         url: duckDuckGoTarget(htmlAttribute(match[1], 'href')),
+        start: match.index,
+        end: match.index + match[0].length,
       });
-    }
-  }
-
-  // Snippets may be anchors or divs, and providers may add classes or spaces
-  // around attributes without changing the meaning of the markup.
-  const snippetPattern = /<(a|div)\b([^>]*result__snippet[^>]*)>([\s\S]*?)<\/\1\s*>/gi;
-  for (const match of html.matchAll(snippetPattern)) {
-    const classes = htmlAttribute(match[2], 'class');
-    if (/(?:^|\s)result__snippet(?:\s|$)/.test(classes)) {
-      snippets.push(htmlToText(match[3]));
     }
   }
   if (titles.length === 0) {
@@ -175,10 +178,23 @@ export function parseDuckDuckGoResults(html, limit = SEARCH_RESULT_LIMIT) {
     // parameters; they are not web offers and must not consume the 30 slots.
     if (!item.url || isDuckDuckGoAdUrl(item.url) || seenUrls.has(item.url)) continue;
     seenUrls.add(item.url);
+
+    // Associate a snippet only with the result that precedes it. A missing
+    // snippet or a skipped ad must not shift text onto another result.
+    const nextTitle = titles[index + 1];
+    const segment = html.slice(item.end, nextTitle ? nextTitle.start : html.length);
+    let description = '';
+    for (const snippet of segment.matchAll(/<(a|div)\b([^>]*result__snippet[^>]*)>([\s\S]*?)<\/\1\s*>/gi)) {
+      const classes = htmlAttribute(snippet[2], 'class');
+      if (/(?:^|\s)result__snippet(?:\s|$)/.test(classes)) {
+        description = htmlToText(snippet[3]).trim();
+        break;
+      }
+    }
     results.push({
       title: item.title || item.url,
       url: item.url,
-      description: snippets[index] || '',
+      description,
     });
   }
   return results;
@@ -291,7 +307,7 @@ const SEARCH_LIST_CATEGORY_PATH = /\/(?:kategoria|kategoria-pracy|category|ofert
 const SEARCH_LIST_PATH = /\/(?:jobs?|vacancies|praca|oferty)(?:-miasto)?(?:\/|$)|\/praca-(?:raz-w-tygodniu|job-offers)(?:\/|$)/i;
 // A location can contain a salary such as 16.000-20.000. Only a numeric
 // path segment at the end, or an explicit offer marker, is a concrete ID.
-const CONCRETE_OFFER_ID = /(?:oferta,|cid\d+|(?:^|\/)(?:vacancy-|job-|id[a-z0-9]*\d)|\/\d{3,}$)/i;
+const CONCRETE_OFFER_ID = /(?:oferta,|cid\d+|(?:^|\/)(?:vacancy-|job-)(?!search\b|offers?\b|list\b|results?\b)[a-z0-9-]*\d|\/id[a-z0-9]*\d|\/\d{3,}$)/i;
 const CONCRETE_OFFER_QUERY = /[?&](?:jk|offerId|offer_id|id)=[a-z0-9-]+/i;
 const SEARCH_RESULT_CATEGORY_ORDER = {
   likely_listing: 0,
